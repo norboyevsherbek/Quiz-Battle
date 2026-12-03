@@ -1,0 +1,2304 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quiz Battle — Onlayn Bilimlar Bellashuvi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      @keyframes popIn {
+        0% { transform: scale(0.92); opacity: 0; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes floatSlow {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        50% { transform: translateY(-16px) rotate(8deg); }
+      }
+      @keyframes confettiFall {
+        0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+        100% { transform: translateY(260px) rotate(360deg); opacity: 0; }
+      }
+      .animate-pop { animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      .animate-float { animation: floatSlow 9s ease-in-out infinite; }
+      .animate-confetti { animation: confettiFall 2.4s ease-out infinite; }
+      @media print {
+        header, .no-print { display: none !important; }
+        body { background: white !important; color: black !important; }
+      }
+    </style>
+  </head>
+  <body class="bg-[#292059] m-0">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useRef, useMemo } = React;
+
+      // ============================================================================
+      // 1. INLINE SVG ICONS (ZERO EXTERNAL DEPENDENCIES)
+      // ============================================================================
+      const makeIcon = (paths) => ({ className = "w-5 h-5", ...rest }) => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+          {...rest}
+        >
+          {paths}
+        </svg>
+      );
+
+      const Zap = makeIcon(<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />);
+      const Shield = makeIcon(<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />);
+      const GraduationCap = makeIcon(<><path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" /></>);
+      const User = makeIcon(<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>);
+      const KeyRound = makeIcon(<><path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></>);
+      const ArrowRight = makeIcon(<><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>);
+      const Sparkles = makeIcon(<><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" /></>);
+      const Trophy = makeIcon(<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>);
+      const Flame = makeIcon(<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />);
+      const CheckCircle2 = makeIcon(<><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>);
+      const XCircle = makeIcon(<><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></>);
+      const Plus = makeIcon(<><path d="M5 12h14" /><path d="M12 5v14" /></>);
+      const Trash2 = makeIcon(<><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></>);
+      const Copy = makeIcon(<><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></>);
+      const Check = makeIcon(<path d="M20 6 9 17l-5-5" />);
+      const Play = makeIcon(<polygon points="6 3 20 12 6 21 6 3" />);
+      const Pause = makeIcon(<><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></>);
+      const Square = makeIcon(<rect width="14" height="14" x="5" y="5" rx="2" />);
+      const Download = makeIcon(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></>);
+      const Printer = makeIcon(<><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></>);
+      const Users = makeIcon(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>);
+      const Crown = makeIcon(<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" />);
+      const Radio = makeIcon(<><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" /><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" /><circle cx="12" cy="12" r="2" /><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" /><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" /></>);
+      const RotateCcw = makeIcon(<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></>);
+      const Home = makeIcon(<><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></>);
+      const Lock = makeIcon(<><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>);
+      const Eye = makeIcon(<><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>);
+      const EyeOff = makeIcon(<><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></>);
+      const LogOut = makeIcon(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></>);
+      const X = makeIcon(<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>);
+      const Volume2 = makeIcon(<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></>);
+      const VolumeX = makeIcon(<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="22" x2="16" y1="9" y2="15" /><line x1="16" x2="22" y1="9" y2="15" /></>);
+      const ImageIcon = makeIcon(<><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>);
+      const Upload = makeIcon(<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></>);
+      const BarChart3 = makeIcon(<><path d="M3 3v18h18" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></>);
+      const BookOpen = makeIcon(<><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></>);
+      const Link2 = makeIcon(<><path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><line x1="8" x2="16" y1="12" y2="12" /></>);
+      const ZoomIn = makeIcon(<><circle cx="11" cy="11" r="8" /><line x1="21" x2="16.65" y1="21" y2="16.65" /><line x1="11" x2="11" y1="8" y2="14" /><line x1="8" x2="14" y1="11" y2="11" /></>);
+      const Search = makeIcon(<><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>);
+      const Edit3 = makeIcon(<><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></>);
+      const Wifi = makeIcon(<><path d="M5 13a10 10 0 0 1 14 0" /><path d="M8.5 16.5a5 5 0 0 1 7 0" /><path d="M2 8.82a15 15 0 0 1 20 0" /><line x1="12" x2="12.01" y1="20" y2="20" /></>);
+      const Clock = makeIcon(<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>);
+      const AlertTriangle = makeIcon(<><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></>);
+
+      // ============================================================================
+      // 2. WEB AUDIO API SOUND SYNTHESIZER
+      // ============================================================================
+      class SoundSynthesizer {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        _ensureCtx() {
+          if (this.muted) return null;
+          if (!this.ctx && typeof window !== "undefined") {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        _tone(freq, duration, type = "sine", volume = 0.14, delay = 0) {
+          const ctx = this._ensureCtx();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime + delay;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch {}
+        }
+        playCountdown(isGo = false) {
+          if (isGo) {
+            this._tone(880, 0.25, "triangle", 0.18, 0);
+            this._tone(1174.66, 0.35, "triangle", 0.18, 0.08);
+          } else {
+            this._tone(523.25, 0.14, "sine", 0.14, 0);
+          }
+        }
+        playTick() { this._tone(740, 0.05, "square", 0.05, 0); }
+        playCorrect() {
+          this._tone(523.25, 0.18, "triangle", 0.15, 0);
+          this._tone(659.25, 0.2, "triangle", 0.15, 0.07);
+          this._tone(783.99, 0.25, "triangle", 0.16, 0.14);
+          this._tone(1046.5, 0.35, "triangle", 0.16, 0.21);
+        }
+        playWrong() {
+          this._tone(220, 0.22, "sawtooth", 0.12, 0);
+          this._tone(175, 0.32, "sawtooth", 0.12, 0.14);
+        }
+        playFanfare() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+          const times = [0, 0.11, 0.22, 0.33, 0.48, 0.6];
+          notes.forEach((n, idx) => this._tone(n, idx === notes.length - 1 ? 0.55 : 0.16, "triangle", 0.16, times[idx]));
+        }
+      }
+      const soundFX = new SoundSynthesizer();
+
+      // ============================================================================
+      // 3. TRILINGUAL DICTIONARY (UZ / RU / EN)
+      // ============================================================================
+      const TRANSLATIONS = {
+        uz: {
+          appTitle: "Quiz Battle",
+          subtitle: "Kahoot uslubidagi bilimlar bellashuvi",
+          teacherPanel: "O'qituvchi / Admin",
+          backToStudent: "Talaba kirishi",
+          joinBadge: "KAHOOT! ARENA",
+          joinTitle: "O'yinga qo'shiling!",
+          joinDesc: "O'qituvchi bergan Fan kodi (Game PIN) va ism-familiyangizni kiriting.",
+          codeLabel: "FAN KODI (GAME PIN)",
+          codePlaceholder: "MASALAN: PY2026",
+          nameLabel: "ISM VA FAMILIYA",
+          namePlaceholder: "Masalan: Sardor Karimov",
+          avatarLabel: "AVATAR TANLANG",
+          randomAvatar: "Tasodifiy 🎲",
+          allAvatars: "Barchasi (72+)",
+          chooseAvatarTitle: "Avataringizni tanlang",
+          catAll: "Barchasi",
+          catAnimals: "Hayvonlar",
+          catCharacters: "Qahramonlar",
+          catSpace: "Koinot va Texno",
+          catSports: "Sport va O'yinlar",
+          yourRank: "Sizning o'rningiz",
+          participantsBadge: "Ishtirokchilar",
+          joinBtn: "Kirish / Boshlash!",
+          quickCodes: "Tezkor sinov uchun kodlar:",
+          errNoName: "Iltimos, ism va familiyangizni kiriting.",
+          errInvalidCode: "Bunday fan kodi topilmadi. Kodni tekshirib qayta kiriting.",
+          errEmptyQuiz: "Bu fanda hozircha savollar mavjud emas.",
+          getReady: "Tayyorlaning!",
+          goText: "KETDIK!",
+          questionOf: "Savol",
+          pts: "ball",
+          streak: "Seriya",
+          streakBonus: "Seriya bonusi",
+          correctTitle: "Barakalla! To'g'ri javob!",
+          wrongTitle: "Afsus, noto'g'ri javob",
+          timeoutTitle: "Vaqt tugadi!",
+          correctWas: "To'g'ri javob:",
+          nextBtn: "Keyingi",
+          submitMultiple: "Javobni tasdiqlash",
+          selectMultipleHint: "Bir nechta to'g'ri javobni tanlang",
+          distributionTitle: "Javoblar taqsimoti",
+          leaderboardTitle: "Jonli Reyting (Top 5)",
+          podiumTitle: "Bellashuv yakunlandi!",
+          totalScore: "Umumiy ball",
+          correctAnswers: "To'g'ri / Noto'g'ri",
+          avgTime: "O'rtacha vaqt",
+          accuracy: "Aniqlik",
+          playAgain: "Qayta o'ynash",
+          homeBtn: "Bosh sahifa",
+          waitingForHost: "O'qituvchi o'yinni boshlashini kuting...",
+          youAreIn: "Siz lobby'dasiz!",
+          liveBadge: "JONLI",
+          pausedBanner: "O'yin pauzada...",
+          adminTitle: "O'qituvchi / Admin Paneli",
+          adminDesc: "Fanlar yarating, savollarga rasm qo'shing, QR-kodli jonli bellashuv o'tkazing.",
+          tabQuizzes: "Fanlar va Kodlar",
+          tabHost: "Jonli Lobby (Host)",
+          tabResults: "Natijalar va Tahlil",
+          createQuiz: "Yangi fan / test",
+          editQuiz: "Tahrirlash",
+          subjectName: "Fan nomi",
+          quizTitle: "Test sarlavhasi",
+          customCode: "Fan kodi (masalan: BIO2026)",
+          difficulty: "Qiyinlik",
+          easy: "Oson",
+          medium: "O'rtacha",
+          hard: "Qiyin",
+          all: "Barchasi",
+          searchPlaceholder: "Fan yoki kod bo'yicha qidirish...",
+          addQuestion: "+ Savol",
+          hostLive: "Jonli bellashuv",
+          questionsCount: "savol",
+          copied: "Nusxalandi!",
+          copyCode: "Kodni nusxalash",
+          copyLink: "Havolani nusxalash",
+          save: "Saqlash",
+          cancel: "Bekor qilish",
+          questionText: "Savol matni",
+          questionType: "Savol turi",
+          typeSingle: "Bir javobli",
+          typeMultiple: "Ko'p javobli",
+          typeTrueFalse: "To'g'ri / Noto'g'ri",
+          timeLimit: "Vaqt (soniya)",
+          maxPoints: "Maksimal ball",
+          imageLabel: "Savol rasmi (ixtiyoriy)",
+          imageUrlPlaceholder: "Rasm URL manzili (https://...)",
+          uploadImage: "Fayl yuklash",
+          removeImage: "Rasmni o'chirish",
+          optionPlaceholder: "Javob varianti",
+          joinWithPin: "Talabalar ushbu kod yoki QR-kod orqali qo'shiladi:",
+          playersJoined: "ishtirokchi",
+          addDemoBots: "+ Demo o'quvchilar qo'shish",
+          startGame: "Bellashuvni boshlash",
+          nextQuestion: "Keyingi savol",
+          pause: "Pauza",
+          resume: "Davom ettirish",
+          finishLive: "Bellashuvni yakunlash",
+          selectQuizToHost: "Jonli bellashuv ochish uchun 'Fanlar va Kodlar' bo'limidan test tanlang.",
+          classAvg: "Sinf o'rtacha bali",
+          classAccuracy: "O'rtacha aniqlik",
+          hardestQuestions: "Eng qiyin savollar",
+          exportExcel: "Excel (.csv)",
+          exportPdf: "PDF / Chop etish",
+          noResultsYet: "Hali natijalar mavjud emas. Test ishlang yoki jonli bellashuv o'tkazing.",
+          adminLoginTitle: "O'qituvchi / Admin kirishi",
+          adminLoginDesc: "Boshqaruv paneliga kirish uchun login va parolni kiriting.",
+          loginLabel: "Login",
+          loginPlaceholder: "Loginni kiriting",
+          passwordLabel: "Parol",
+          passwordPlaceholder: "Parolni kiriting",
+          loginBtn: "Kirish",
+          invalidCredentials: "Login yoki parol noto'g'ri! Qaytadan urinib ko'ring.",
+          logoutBtn: "Chiqish",
+          loggedOutMsg: "Admin panelidan chiqildi",
+          loggedInMsg: "Xush kelibsiz, Admin!",
+          readyStatus: "Ishga tayyor",
+        },
+        ru: {
+          appTitle: "Quiz Battle",
+          subtitle: "Интеллектуальная битва в стиле Kahoot",
+          teacherPanel: "Учитель / Админ",
+          backToStudent: "Вход ученика",
+          joinBadge: "KAHOOT! АРЕНА",
+          joinTitle: "Присоединяйтесь к игре!",
+          joinDesc: "Введите Код предмета (Game PIN) от учителя и ваше имя.",
+          codeLabel: "КОД ПРЕДМЕТА (GAME PIN)",
+          codePlaceholder: "НАПРИМЕР: PY2026",
+          nameLabel: "ИМЯ И ФАМИЛИЯ",
+          namePlaceholder: "Например: Сардор Каримов",
+          avatarLabel: "ВЫБЕРИТЕ АВАТАР",
+          randomAvatar: "Случайный 🎲",
+          allAvatars: "Все (72+)",
+          chooseAvatarTitle: "Выберите свой аватар",
+          catAll: "Все",
+          catAnimals: "Животные",
+          catCharacters: "Герои",
+          catSpace: "Космос и Техно",
+          catSports: "Спорт и Игры",
+          yourRank: "Ваше место",
+          participantsBadge: "Участники",
+          joinBtn: "Войти / Начать!",
+          quickCodes: "Коды для быстрого теста:",
+          errNoName: "Пожалуйста, введите ваше имя и фамилию.",
+          errInvalidCode: "Код предмета не найден. Проверьте и попробуйте снова.",
+          errEmptyQuiz: "В этом тесте пока нет вопросов.",
+          getReady: "Приготовьтесь!",
+          goText: "ПОЕХАЛИ!",
+          questionOf: "Вопрос",
+          pts: "баллов",
+          streak: "Серия",
+          streakBonus: "Бонус серии",
+          correctTitle: "Отлично! Правильный ответ!",
+          wrongTitle: "Увы, неправильный ответ",
+          timeoutTitle: "Время вышло!",
+          correctWas: "Правильный ответ:",
+          nextBtn: "Далее",
+          submitMultiple: "Подтвердить ответ",
+          selectMultipleHint: "Выберите несколько правильных вариантов",
+          distributionTitle: "Распределение ответов",
+          leaderboardTitle: "Живой Рейтинг (Топ 5)",
+          podiumTitle: "Битва завершена!",
+          totalScore: "Общий балл",
+          correctAnswers: "Верно / Неверно",
+          avgTime: "Среднее время",
+          accuracy: "Точность",
+          playAgain: "Играть снова",
+          homeBtn: "На главную",
+          waitingForHost: "Ожидайте, пока учитель начнет игру...",
+          youAreIn: "Вы в лобби!",
+          liveBadge: "LIVE",
+          pausedBanner: "Игра на паузе...",
+          adminTitle: "Панель Учителя / Админа",
+          adminDesc: "Создавайте предметы, добавляйте фото к вопросам, проводите живые битвы с QR.",
+          tabQuizzes: "Предметы и Коды",
+          tabHost: "Живое Лобби (Host)",
+          tabResults: "Результаты и Анализ",
+          createQuiz: "Новый предмет / тест",
+          editQuiz: "Изменить",
+          subjectName: "Предмет",
+          quizTitle: "Название теста",
+          customCode: "Код предмета (напр: BIO2026)",
+          difficulty: "Сложность",
+          easy: "Легкий",
+          medium: "Средний",
+          hard: "Сложный",
+          all: "Все",
+          searchPlaceholder: "Поиск по предмету или коду...",
+          addQuestion: "+ Вопрос",
+          hostLive: "Живая битва",
+          questionsCount: "вопр.",
+          copied: "Скопировано!",
+          copyCode: "Копировать код",
+          copyLink: "Копировать ссылку",
+          save: "Сохранить",
+          cancel: "Отмена",
+          questionText: "Текст вопроса",
+          questionType: "Тип вопроса",
+          typeSingle: "Один ответ",
+          typeMultiple: "Несколько ответов",
+          typeTrueFalse: "Верно / Неверно",
+          timeLimit: "Время (сек)",
+          maxPoints: "Макс. балл",
+          imageLabel: "Изображение (необязательно)",
+          imageUrlPlaceholder: "URL картинки (https://...)",
+          uploadImage: "Загрузить файл",
+          removeImage: "Удалить фото",
+          optionPlaceholder: "Вариант ответа",
+          joinWithPin: "Ученики входят по PIN или QR-коду:",
+          playersJoined: "участников",
+          addDemoBots: "+ Добавить демо-учеников",
+          startGame: "Начать битву",
+          nextQuestion: "Следующий вопрос",
+          pause: "Пауза",
+          resume: "Продолжить",
+          finishLive: "Завершить битву",
+          selectQuizToHost: "Выберите тест во вкладке «Предметы и Коды», чтобы открыть лобби.",
+          classAvg: "Средний балл класса",
+          classAccuracy: "Средняя точность",
+          hardestQuestions: "Самые сложные вопросы",
+          exportExcel: "Excel (.csv)",
+          exportPdf: "PDF / Печать",
+          noResultsYet: "Результатов пока нет. Пройдите тест или проведите живую битву.",
+          adminLoginTitle: "Вход Учителя / Админа",
+          adminLoginDesc: "Введите логин и пароль для доступа к панели управления.",
+          loginLabel: "Логин",
+          loginPlaceholder: "Введите логин",
+          passwordLabel: "Пароль",
+          passwordPlaceholder: "Введите пароль",
+          loginBtn: "Войти",
+          invalidCredentials: "Неверный логин или пароль! Попробуйте снова.",
+          logoutBtn: "Выйти",
+          loggedOutMsg: "Вы вышли из панели администратора",
+          loggedInMsg: "Добро пожаловать, Админ!",
+          readyStatus: "Готово к работе",
+        },
+        en: {
+          appTitle: "Quiz Battle",
+          subtitle: "Kahoot-style knowledge arena",
+          teacherPanel: "Teacher / Admin",
+          backToStudent: "Student Join",
+          joinBadge: "KAHOOT! ARENA",
+          joinTitle: "Join the Game!",
+          joinDesc: "Enter the Subject Code (Game PIN) from your teacher and your full name.",
+          codeLabel: "SUBJECT CODE (GAME PIN)",
+          codePlaceholder: "E.G. PY2026",
+          nameLabel: "FULL NAME",
+          namePlaceholder: "e.g. Sardor Karimov",
+          avatarLabel: "CHOOSE AVATAR",
+          randomAvatar: "Random 🎲",
+          allAvatars: "All (72+)",
+          chooseAvatarTitle: "Choose Your Avatar",
+          catAll: "All",
+          catAnimals: "Animals",
+          catCharacters: "Characters",
+          catSpace: "Space & Tech",
+          catSports: "Sports & Fun",
+          yourRank: "Your Rank",
+          participantsBadge: "Participants",
+          joinBtn: "Enter / Start!",
+          quickCodes: "Quick demo codes:",
+          errNoName: "Please enter your full name.",
+          errInvalidCode: "Subject code not found. Please check and try again.",
+          errEmptyQuiz: "This quiz has no questions yet.",
+          getReady: "Get Ready!",
+          goText: "GO!",
+          questionOf: "Question",
+          pts: "pts",
+          streak: "Streak",
+          streakBonus: "Streak bonus",
+          correctTitle: "Awesome! Correct Answer!",
+          wrongTitle: "Oops, Wrong Answer",
+          timeoutTitle: "Time's Up!",
+          correctWas: "Correct answer:",
+          nextBtn: "Next",
+          submitMultiple: "Submit Answer",
+          selectMultipleHint: "Select all correct options",
+          distributionTitle: "Answer Distribution",
+          leaderboardTitle: "Live Leaderboard (Top 5)",
+          podiumTitle: "Battle Complete!",
+          totalScore: "Total Score",
+          correctAnswers: "Correct / Wrong",
+          avgTime: "Avg Time",
+          accuracy: "Accuracy",
+          playAgain: "Play Again",
+          homeBtn: "Home",
+          waitingForHost: "Waiting for the teacher to start the game...",
+          youAreIn: "You're in the lobby!",
+          liveBadge: "LIVE",
+          pausedBanner: "Game is paused...",
+          adminTitle: "Teacher / Admin Dashboard",
+          adminDesc: "Create subjects, attach images to questions, and host QR-enabled live battles.",
+          tabQuizzes: "Subjects & Codes",
+          tabHost: "Host Lobby",
+          tabResults: "Results & Analytics",
+          createQuiz: "New Subject / Quiz",
+          editQuiz: "Edit",
+          subjectName: "Subject Name",
+          quizTitle: "Quiz Title",
+          customCode: "Subject Code (e.g. BIO2026)",
+          difficulty: "Difficulty",
+          easy: "Easy",
+          medium: "Medium",
+          hard: "Hard",
+          all: "All",
+          searchPlaceholder: "Search by subject or code...",
+          addQuestion: "+ Question",
+          hostLive: "Host Live",
+          questionsCount: "questions",
+          copied: "Copied!",
+          copyCode: "Copy Code",
+          copyLink: "Copy Join Link",
+          save: "Save",
+          cancel: "Cancel",
+          questionText: "Question text",
+          questionType: "Question type",
+          typeSingle: "Single choice",
+          typeMultiple: "Multiple choice",
+          typeTrueFalse: "True / False",
+          timeLimit: "Time (sec)",
+          maxPoints: "Max points",
+          imageLabel: "Question image (optional)",
+          imageUrlPlaceholder: "Image URL (https://...)",
+          uploadImage: "Upload file",
+          removeImage: "Remove image",
+          optionPlaceholder: "Answer option",
+          joinWithPin: "Students join via PIN or QR Code:",
+          playersJoined: "players",
+          addDemoBots: "+ Add Demo Students",
+          startGame: "Start Battle",
+          nextQuestion: "Next Question",
+          pause: "Pause",
+          resume: "Resume",
+          finishLive: "Finish Battle",
+          selectQuizToHost: "Pick a quiz from 'Subjects & Codes' to launch a live lobby.",
+          classAvg: "Class Average",
+          classAccuracy: "Avg Accuracy",
+          hardestQuestions: "Hardest Questions",
+          exportExcel: "Excel (.csv)",
+          exportPdf: "PDF / Print",
+          noResultsYet: "No results yet. Play a quiz or host a live battle.",
+          adminLoginTitle: "Teacher / Admin Sign In",
+          adminLoginDesc: "Enter your login and password to access the dashboard.",
+          loginLabel: "Login",
+          loginPlaceholder: "Enter login",
+          passwordLabel: "Password",
+          passwordPlaceholder: "Enter password",
+          loginBtn: "Sign In",
+          invalidCredentials: "Invalid login or password! Please try again.",
+          logoutBtn: "Logout",
+          loggedOutMsg: "Logged out from Admin panel",
+          loggedInMsg: "Welcome back, Admin!",
+          readyStatus: "Ready",
+        },
+      };
+
+      // ============================================================================
+      // 4. CONSTANTS, INLINE SVG DIAGRAM & INITIAL SAMPLE QUIZZES
+      // ============================================================================
+      const AVATAR_CATEGORIES = [
+        {
+          id: "animals",
+          labelKey: "catAnimals",
+          icon: "🦊",
+          items: [
+            "🦊", "🦁", "🐼", "🐯", "🐨", "🐸", "🦉", "🐺",
+            "🦄", "🐙", "🦋", "🐝", "🦅", "🐬", "🦈", "🦖",
+            "🐉", "🦩", "🦚", "🦝", "🦥", "🦦", "🦔", "🐧",
+          ],
+        },
+        {
+          id: "characters",
+          labelKey: "catCharacters",
+          icon: "🧙‍♂️",
+          items: [
+            "🧙‍♂️", "🥷", "🦸‍♀️", "🦸‍♂️", "🧑‍🚀", "🤖", "👽", "👾",
+            "🤠", "🕵️", "🧑‍💻", "🎓", "👑", "🧞", "🧛", "🧚",
+          ],
+        },
+        {
+          id: "space",
+          labelKey: "catSpace",
+          icon: "🚀",
+          items: [
+            "🚀", "🛸", "⚡", "🔥", "🌟", "☄️", "🪐", "🌙",
+            "💎", "🎯", "🧲", "🧬", "💡", "🔋", "🛰️", "💻",
+          ],
+        },
+        {
+          id: "sports",
+          labelKey: "catSports",
+          icon: "⚽",
+          items: [
+            "⚽", "🏀", "🏈", "🎾", "🏐", "🏆", "🥇", "🎮",
+            "🎲", "♟️", "🎸", "🎧", "🎨", "🎬", "🏹", "🥊",
+          ],
+        },
+      ];
+
+      const ALL_AVATARS = AVATAR_CATEGORIES.flatMap((c) => c.items);
+      const QUICK_AVATARS = ["🦊", "🚀", "🦁", "🥷", "⚡", "🎓"];
+      const getRandomAvatar = () => ALL_AVATARS[Math.floor(Math.random() * ALL_AVATARS.length)];
+
+      const KAHOOT_TILE_STYLES = [
+        { bg: "bg-[#e21b3c] hover:bg-[#c81634]", bar: "bg-[#e21b3c]", border: "border-b-4 border-[#9e1129]", shape: "▲" },
+        { bg: "bg-[#1368ce] hover:bg-[#105ab3]", bar: "bg-[#1368ce]", border: "border-b-4 border-[#0c458a]", shape: "◆" },
+        { bg: "bg-[#d89e00] hover:bg-[#be8b00]", bar: "bg-[#d89e00]", border: "border-b-4 border-[#946c00]", shape: "●" },
+        { bg: "bg-[#26890c] hover:bg-[#1f730a]", bar: "bg-[#26890c]", border: "border-b-4 border-[#175707]", shape: "■" },
+      ];
+
+      const DEMO_BOTS = [
+        { name: "Aziza T.", avatar: "🦊" },
+        { name: "Jasur M.", avatar: "🚀" },
+        { name: "Madina R.", avatar: "🦁" },
+        { name: "Bekzod S.", avatar: "⚡" },
+      ];
+
+      const TRIANGLE_DIAGRAM_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" width="360" height="180">
+          <rect width="360" height="180" rx="16" fill="#eef2ff"/>
+          <polygon points="85,145 85,35 265,145" fill="#c7d2fe" stroke="#4338ca" stroke-width="4" stroke-linejoin="round"/>
+          <rect x="85" y="127" width="18" height="18" fill="none" stroke="#4338ca" stroke-width="3"/>
+          <text x="58" y="96" font-family="sans-serif" font-size="20" font-weight="bold" fill="#1e1b4b">6</text>
+          <text x="170" y="168" font-family="sans-serif" font-size="20" font-weight="bold" fill="#1e1b4b">8</text>
+          <text x="188" y="82" font-family="sans-serif" font-size="22" font-weight="bold" fill="#e21b3c">c = ?</text>
+        </svg>`
+      )}`;
+
+      const INITIAL_QUIZZES = [
+        {
+          id: "quiz-py2026",
+          code: "PY2026",
+          subject: "Python dasturlash",
+          title: "Python asoslari va FastAPI",
+          difficulty: "medium",
+          questions: [
+            {
+              id: 101,
+              text: "Python'da o'zgarmas (immutable) ma'lumot turi qaysi?",
+              type: "single",
+              timeLimit: 20,
+              points: 1000,
+              difficulty: "easy",
+              image: "",
+              options: [
+                { id: 1, text: "list", isCorrect: false },
+                { id: 2, text: "tuple", isCorrect: true },
+                { id: 3, text: "dict", isCorrect: false },
+                { id: 4, text: "set", isCorrect: false },
+              ],
+            },
+            {
+              id: 102,
+              text: "FastAPI'da kiruvchi ma'lumotlarni validatsiya qilish uchun nima ishlatiladi?",
+              type: "single",
+              timeLimit: 20,
+              points: 1000,
+              difficulty: "medium",
+              image: "",
+              options: [
+                { id: 1, text: "Pydantic", isCorrect: true },
+                { id: 2, text: "NumPy", isCorrect: false },
+                { id: 3, text: "Matplotlib", isCorrect: false },
+                { id: 4, text: "BeautifulSoup", isCorrect: false },
+              ],
+            },
+            {
+              id: 103,
+              text: "Quyidagilardan qaysilari Python'da o'zgaruvchan (mutable) turlar? (Ko'p javobli)",
+              type: "multiple",
+              timeLimit: 25,
+              points: 1200,
+              difficulty: "hard",
+              image: "",
+              options: [
+                { id: 1, text: "list", isCorrect: true },
+                { id: 2, text: "tuple", isCorrect: false },
+                { id: 3, text: "dict", isCorrect: true },
+                { id: 4, text: "str", isCorrect: false },
+              ],
+            },
+          ],
+        },
+        {
+          id: "quiz-math10",
+          code: "MATH10",
+          subject: "Matematika",
+          title: "Mantiq va Geometriya",
+          difficulty: "medium",
+          questions: [
+            {
+              id: 201,
+              text: "Rasmdagi to'g'ri burchakli uchburchakning gipotenuzasi (c) nechaga teng?",
+              type: "single",
+              timeLimit: 20,
+              points: 1000,
+              difficulty: "medium",
+              image: TRIANGLE_DIAGRAM_SVG,
+              options: [
+                { id: 1, text: "10", isCorrect: true },
+                { id: 2, text: "12", isCorrect: false },
+                { id: 3, text: "14", isCorrect: false },
+                { id: 4, text: "9", isCorrect: false },
+              ],
+            },
+            {
+              id: 202,
+              text: "Agar 3x - 7 = 14 bo'lsa, x = 7 bo'ladi. Bu to'g'rimi?",
+              type: "true_false",
+              timeLimit: 15,
+              points: 1000,
+              difficulty: "easy",
+              image: "",
+              options: [
+                { id: 1, text: "To'g'ri (True)", isCorrect: true },
+                { id: 2, text: "Noto'g'ri (False)", isCorrect: false },
+              ],
+            },
+          ],
+        },
+        {
+          id: "quiz-eng101",
+          code: "ENG101",
+          subject: "Ingliz tili",
+          title: "English Grammar Sprint",
+          difficulty: "easy",
+          questions: [
+            {
+              id: 301,
+              text: "Choose the correct form: She ___ to school every day.",
+              type: "single",
+              timeLimit: 15,
+              points: 1000,
+              difficulty: "easy",
+              image: "",
+              options: [
+                { id: 1, text: "go", isCorrect: false },
+                { id: 2, text: "goes", isCorrect: true },
+                { id: 3, text: "going", isCorrect: false },
+                { id: 4, text: "gone", isCorrect: false },
+              ],
+            },
+            {
+              id: 302,
+              text: "Which word is a synonym for 'Rapid'?",
+              type: "single",
+              timeLimit: 15,
+              points: 1000,
+              difficulty: "easy",
+              image: "",
+              options: [
+                { id: 1, text: "Slow", isCorrect: false },
+                { id: 2, text: "Calm", isCorrect: false },
+                { id: 3, text: "Fast", isCorrect: true },
+                { id: 4, text: "Heavy", isCorrect: false },
+              ],
+            },
+          ],
+        },
+      ];
+
+      // ============================================================================
+      // 5. HELPER FUNCTIONS
+      // ============================================================================
+      function computeKahootScore(maxPoints, elapsedSec, timeLimitSec, isCorrect, currentStreak) {
+        if (!isCorrect || timeLimitSec <= 0 || elapsedSec > timeLimitSec) {
+          return { base: 0, bonus: 0, total: 0 };
+        }
+        const clamped = Math.max(0, elapsedSec);
+        const base = Math.round(maxPoints * (1 - clamped / timeLimitSec / 2));
+        const nextStreak = currentStreak + 1;
+        const bonus = nextStreak > 1 ? (nextStreak - 1) * 100 : 0;
+        return { base, bonus, total: base + bonus };
+      }
+
+      function evaluateOptions(question, selectedIds) {
+        const correctIds = question.options.filter((o) => o.isCorrect).map((o) => o.id).sort((a, b) => a - b);
+        const chosen = [...selectedIds].sort((a, b) => a - b);
+        if (correctIds.length === 0 || chosen.length !== correctIds.length) return false;
+        return correctIds.every((id, idx) => id === chosen[idx]);
+      }
+
+      function formatTashkentTime(isoString) {
+        try {
+          return new Intl.DateTimeFormat("uz-UZ", {
+            timeZone: "Asia/Tashkent",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          }).format(new Date(isoString));
+        } catch {
+          return isoString;
+        }
+      }
+
+      function exportSessionCSV(sessionRecord) {
+        const BOM = "\uFEFF";
+        const header = "O'rin,Ishtirokchi,Umumiy ball,To'g'ri,Noto'g'ri,Aniqlik (%),O'rtacha vaqt (s)\n";
+        const rows = (sessionRecord.players || [])
+          .map((p, idx) => {
+            const totalQ = (p.correct || 0) + (p.wrong || 0);
+            const acc = totalQ > 0 ? Math.round(((p.correct || 0) / totalQ) * 100) : 0;
+            return `${idx + 1},"${p.name}",${p.score},${p.correct || 0},${p.wrong || 0},${acc}%,${p.avgTime || 0}`;
+          })
+          .join("\n");
+        const blob = new Blob([BOM + header + rows], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `QuizBattle_${sessionRecord.code}_${Date.now()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      // ============================================================================
+      // 6. MAIN APPLICATION
+      // ============================================================================
+      function App() {
+        const [lang, setLang] = useState("uz");
+        const [muted, setMuted] = useState(false);
+
+        const [quizzes, setQuizzes] = useState(() => {
+          try {
+            const saved = localStorage.getItem("qb_arena_quizzes_v2");
+            return saved ? JSON.parse(saved) : INITIAL_QUIZZES;
+          } catch {
+            return INITIAL_QUIZZES;
+          }
+        });
+
+        const [liveSessions, setLiveSessions] = useState(() => {
+          try {
+            const saved = localStorage.getItem("qb_arena_live_v2");
+            return saved ? JSON.parse(saved) : {};
+          } catch {
+            return {};
+          }
+        });
+
+        const [sessionHistory, setSessionHistory] = useState(() => {
+          try {
+            const saved = localStorage.getItem("qb_arena_history_v2");
+            return saved ? JSON.parse(saved) : [];
+          } catch {
+            return [];
+          }
+        });
+
+        const [view, setView] = useState("landing");
+        const [adminTab, setAdminTab] = useState("quizzes");
+        const [activeQuizId, setActiveQuizId] = useState(null);
+        const [activeLivePin, setActiveLivePin] = useState(null);
+        const [studentProfile, setStudentProfile] = useState({ id: "", name: "", avatar: "🦊" });
+        const [isAdminAuth, setIsAdminAuth] = useState(() => {
+          try {
+            return sessionStorage.getItem("qb_admin_auth") === "true";
+          } catch {
+            return false;
+          }
+        });
+        const [showAdminLogin, setShowAdminLogin] = useState(false);
+        const [toast, setToast] = useState(null);
+        const [lightboxImg, setLightboxImg] = useState(null);
+
+        const t = TRANSLATIONS[lang];
+
+        useEffect(() => { soundFX.muted = muted; }, [muted]);
+
+        // Cross-tab real-time sync (for multi-tab demo on same device)
+        useEffect(() => {
+          const onStorage = (e) => {
+            if (e.key === "qb_arena_live_v2" && e.newValue) {
+              try { setLiveSessions(JSON.parse(e.newValue)); } catch {}
+            }
+            if (e.key === "qb_arena_quizzes_v2" && e.newValue) {
+              try { setQuizzes(JSON.parse(e.newValue)); } catch {}
+            }
+          };
+          window.addEventListener("storage", onStorage);
+          return () => window.removeEventListener("storage", onStorage);
+        }, []);
+
+        useEffect(() => {
+          try { localStorage.setItem("qb_arena_quizzes_v2", JSON.stringify(quizzes)); } catch {}
+        }, [quizzes]);
+
+        useEffect(() => {
+          try { localStorage.setItem("qb_arena_live_v2", JSON.stringify(liveSessions)); } catch {}
+        }, [liveSessions]);
+
+        useEffect(() => {
+          try { localStorage.setItem("qb_arena_history_v2", JSON.stringify(sessionHistory)); } catch {}
+        }, [sessionHistory]);
+
+        const showToast = (msg) => {
+          setToast(msg);
+          setTimeout(() => setToast(null), 2600);
+        };
+
+        const persistQuiz = (quizObj) => {
+          setQuizzes((prev) => {
+            const exists = prev.some((q) => q.id === quizObj.id);
+            return exists ? prev.map((q) => (q.id === quizObj.id ? quizObj : q)) : [quizObj, ...prev];
+          });
+        };
+
+        const removeQuiz = (quizId) => setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+        const saveSessionHistory = (record) => setSessionHistory((prev) => [record, ...prev]);
+        const upsertLiveSession = (pin, data) => setLiveSessions((prev) => ({ ...prev, [pin]: { ...data, pin } }));
+
+        const handleStudentJoin = (cleanCode, fullName, avatar) => {
+          const pid = `p_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+          setStudentProfile({ id: pid, name: fullName, avatar });
+
+          const live = liveSessions[cleanCode];
+          if (live && live.status !== "finished") {
+            const updatedPlayers = {
+              ...(live.players || {}),
+              [pid]: { id: pid, name: fullName, avatar, score: 0, streak: 0, correct: 0, wrong: 0, totalTime: 0, answers: {} },
+            };
+            upsertLiveSession(cleanCode, { ...live, players: updatedPlayers });
+            setActiveLivePin(cleanCode);
+            setView("live-student");
+            return;
+          }
+
+          const foundQuiz = quizzes.find((q) => q.code.toUpperCase() === cleanCode);
+          if (foundQuiz) {
+            setActiveQuizId(foundQuiz.id);
+            setView("solo-game");
+          }
+        };
+
+        const handleTeacherBtn = () => {
+          if (view === "admin") { setView("landing"); return; }
+          if (isAdminAuth) setView("admin");
+          else setShowAdminLogin(true);
+        };
+
+        const handleAdminLoginSuccess = () => {
+          try { sessionStorage.setItem("qb_admin_auth", "true"); } catch {}
+          setIsAdminAuth(true);
+          setShowAdminLogin(false);
+          setView("admin");
+          showToast(t.loggedInMsg);
+        };
+
+        const handleAdminLogout = () => {
+          try { sessionStorage.removeItem("qb_admin_auth"); } catch {}
+          setIsAdminAuth(false);
+          setView("landing");
+          showToast(t.loggedOutMsg);
+        };
+
+        const activeQuiz = quizzes.find((q) => q.id === activeQuizId) || null;
+
+        return (
+          <div className="min-h-screen w-full relative overflow-x-hidden bg-gradient-to-br from-[#3b2d7a] via-[#31266b] to-[#292059] text-white font-sans selection:bg-fuchsia-400/40">
+            <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-20 no-print">
+              <div className="absolute -top-16 -left-16 w-64 h-64 rounded-full bg-indigo-400/30 border border-white/20 animate-float" />
+              <div className="absolute top-28 right-10 w-24 h-24 rounded-2xl bg-fuchsia-400/25 border border-white/20 rotate-12 animate-float" />
+              <div className="absolute bottom-14 right-14 w-36 h-36 rounded-3xl bg-purple-400/25 border border-white/20 -rotate-12 animate-float" />
+              <div
+                className="absolute bottom-20 left-12 w-0 h-0 animate-float"
+                style={{ borderLeft: "28px solid transparent", borderRight: "28px solid transparent", borderBottom: "52px solid rgba(165, 180, 252, 0.4)" }}
+              />
+            </div>
+
+            {toast && (
+              <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-emerald-400 text-slate-950 font-black text-sm shadow-2xl flex items-center gap-2 animate-pop no-print">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{toast}</span>
+              </div>
+            )}
+
+            {lightboxImg && (
+              <div onClick={() => setLightboxImg(null)} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out">
+                <img src={lightboxImg} alt="Question Zoom" className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl border-2 border-white/20 bg-white" />
+              </div>
+            )}
+
+            <header className="relative z-30 backdrop-blur-md bg-[#261c54]/80 border-b border-white/15">
+              <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div onClick={() => setView("landing")} className="flex items-center gap-2.5 cursor-pointer group min-w-0">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-fuchsia-500/30 group-hover:scale-105 transition shrink-0">
+                    <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-white fill-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h1 className="text-lg sm:text-xl font-black tracking-tight leading-none truncate">{t.appTitle}</h1>
+                    <p className="text-[10px] sm:text-[11px] text-indigo-200/80 mt-0.5 truncate">{t.subtitle}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button onClick={() => setMuted((m) => !m)} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white transition cursor-pointer">
+                    {muted ? <VolumeX className="w-4 h-4 text-rose-300" /> : <Volume2 className="w-4 h-4 text-emerald-300" />}
+                  </button>
+
+                  <button
+                    onClick={handleTeacherBtn}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+                      view === "admin" ? "bg-amber-400 text-slate-950 border-amber-300 shadow-lg" : "bg-white/10 hover:bg-white/20 text-white border-white/20"
+                    }`}
+                  >
+                    {view === "admin" ? (
+                      <><GraduationCap className="w-4 h-4 shrink-0" /><span>{t.backToStudent}</span></>
+                    ) : (
+                      <><Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" /><span>{t.teacherPanel}</span></>
+                    )}
+                  </button>
+
+                  <div className="flex items-center bg-white/10 p-1 rounded-xl border border-white/15">
+                    {["uz", "ru", "en"].map((code) => (
+                      <button
+                        key={code}
+                        onClick={() => setLang(code)}
+                        className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold uppercase transition cursor-pointer ${
+                          lang === code ? "bg-white text-[#292059] shadow" : "text-indigo-200 hover:text-white"
+                        }`}
+                      >
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <main className="relative z-10 max-w-6xl mx-auto px-3 sm:px-4 py-6 sm:py-9">
+              {view === "landing" && (
+                <StudentEntryScreen t={t} quizzes={quizzes} liveSessions={liveSessions} onJoin={handleStudentJoin} />
+              )}
+              {view === "solo-game" && activeQuiz && (
+                <SoloKahootGame
+                  t={t}
+                  quiz={activeQuiz}
+                  student={studentProfile}
+                  onZoomImage={setLightboxImg}
+                  onFinishSave={saveSessionHistory}
+                  onExitHome={() => setView("landing")}
+                />
+              )}
+              {view === "live-student" && activeLivePin && (
+                <LiveStudentRoom
+                  t={t}
+                  session={liveSessions[activeLivePin]}
+                  student={studentProfile}
+                  onSubmitAnswer={(qId, selectedIds, elapsedSec) => {
+                    const live = liveSessions[activeLivePin];
+                    if (!live) return;
+                    const q = live.quiz.questions[live.currentIndex];
+                    const p = live.players?.[studentProfile.id];
+                    if (!q || !p || p.answers?.[qId]) return;
+                    const isCorrect = evaluateOptions(q, selectedIds);
+                    const { total } = computeKahootScore(q.points, elapsedSec, q.timeLimit, isCorrect, p.streak || 0);
+                    const updatedPlayer = {
+                      ...p,
+                      score: (p.score || 0) + total,
+                      streak: isCorrect ? (p.streak || 0) + 1 : 0,
+                      correct: (p.correct || 0) + (isCorrect ? 1 : 0),
+                      wrong: (p.wrong || 0) + (isCorrect ? 0 : 1),
+                      totalTime: (p.totalTime || 0) + elapsedSec,
+                      answers: { ...(p.answers || {}), [qId]: { selectedIds, isCorrect, gained: total, elapsedSec } },
+                    };
+                    upsertLiveSession(activeLivePin, { ...live, players: { ...(live.players || {}), [studentProfile.id]: updatedPlayer } });
+                  }}
+                  onZoomImage={setLightboxImg}
+                  onExitHome={() => setView("landing")}
+                />
+              )}
+              {view === "admin" && isAdminAuth && (
+                <TeacherAdminDashboard
+                  t={t}
+                  adminTab={adminTab}
+                  setAdminTab={setAdminTab}
+                  quizzes={quizzes}
+                  liveSessions={liveSessions}
+                  activeLivePin={activeLivePin}
+                  setActiveLivePin={setActiveLivePin}
+                  sessionHistory={sessionHistory}
+                  onPersistQuiz={persistQuiz}
+                  onDeleteQuiz={removeQuiz}
+                  onUpsertLiveSession={upsertLiveSession}
+                  onSaveHistory={saveSessionHistory}
+                  onLogout={handleAdminLogout}
+                  showToast={showToast}
+                  onZoomImage={setLightboxImg}
+                />
+              )}
+            </main>
+
+            {showAdminLogin && (
+              <AdminLoginModal t={t} onClose={() => setShowAdminLogin(false)} onSuccess={handleAdminLoginSuccess} />
+            )}
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 7. STUDENT ENTRY SCREEN
+      // ============================================================================
+      function StudentEntryScreen({ t, quizzes, liveSessions, onJoin }) {
+        const [code, setCode] = useState(() => {
+          try { return (new URLSearchParams(window.location.search).get("pin") || "").toUpperCase(); } catch { return ""; }
+        });
+        const [fullName, setFullName] = useState("");
+        const [avatar, setAvatar] = useState(() => getRandomAvatar());
+        const [showAvatarModal, setShowAvatarModal] = useState(false);
+        const [avatarCat, setAvatarCat] = useState("all");
+        const [error, setError] = useState("");
+
+        const displayedAvatars = avatarCat === "all" ? ALL_AVATARS : AVATAR_CATEGORIES.find((c) => c.id === avatarCat)?.items || ALL_AVATARS;
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          setError("");
+          const cleanCode = code.trim().toUpperCase();
+          const cleanName = fullName.trim();
+          if (!cleanName) { setError(t.errNoName); return; }
+          const live = liveSessions[cleanCode];
+          if (live && live.status !== "finished") { onJoin(cleanCode, cleanName, avatar); return; }
+          const found = quizzes.find((q) => q.code.toUpperCase() === cleanCode);
+          if (!found) { setError(t.errInvalidCode); return; }
+          if (!found.questions || found.questions.length === 0) { setError(t.errEmptyQuiz); return; }
+          onJoin(cleanCode, cleanName, avatar);
+        };
+
+        return (
+          <div className="flex flex-col items-center justify-center min-h-[72vh] animate-pop">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-extrabold tracking-widest text-amber-300 mb-3">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{t.joinBadge}</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-center tracking-tight mb-2">{t.joinTitle}</h2>
+            <p className="text-xs sm:text-sm text-indigo-200 text-center max-w-md mb-6 px-2">{t.joinDesc}</p>
+
+            <div className="w-full max-w-md bg-[#453588]/90 backdrop-blur-md border-2 border-white/20 rounded-3xl p-5 sm:p-7 shadow-2xl">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-extrabold tracking-wider text-indigo-200 uppercase mb-1.5">{t.codeLabel}</label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-amber-500 absolute left-4 top-3.5" />
+                    <input
+                      type="text"
+                      value={code}
+                      onChange={(e) => { setCode(e.target.value.toUpperCase()); setError(""); }}
+                      placeholder={t.codePlaceholder}
+                      className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white text-[#292059] placeholder-slate-400 font-black text-center tracking-[0.2em] text-sm sm:text-base uppercase focus:outline-none focus:ring-4 focus:ring-amber-300/60 transition"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-extrabold tracking-wider text-indigo-200 uppercase mb-1.5">{t.nameLabel}</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-indigo-500 absolute left-4 top-3.5" />
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => { setFullName(e.target.value); setError(""); }}
+                      placeholder={t.namePlaceholder}
+                      className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white text-[#292059] placeholder-slate-400 font-bold text-center text-sm sm:text-base focus:outline-none focus:ring-4 focus:ring-amber-300/60 transition"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-extrabold tracking-wider text-indigo-200 uppercase mb-1.5">{t.avatarLabel}</label>
+                  <div className="flex items-center justify-between gap-2 bg-white/10 border border-white/15 rounded-2xl p-2.5 mb-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-12 h-12 rounded-xl bg-amber-400/25 border-2 border-amber-300 flex items-center justify-center text-3xl shadow-md">{avatar}</div>
+                      <button type="button" onClick={() => setAvatar(getRandomAvatar())} className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold text-white transition cursor-pointer">
+                        {t.randomAvatar}
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => setShowAvatarModal(true)} className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow transition cursor-pointer">
+                      {t.allAvatars}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-6 gap-2">
+                    {QUICK_AVATARS.map((av) => (
+                      <button
+                        key={av}
+                        type="button"
+                        onClick={() => setAvatar(av)}
+                        className={`py-2 rounded-xl text-xl transition cursor-pointer border-2 ${
+                          avatar === av ? "bg-amber-400/30 border-amber-300 scale-105 shadow-lg" : "bg-white/10 border-transparent hover:bg-white/20"
+                        }`}
+                      >
+                        {av}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#e21b3c] text-white text-xs font-bold animate-pop">
+                    <XCircle className="w-4 h-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full py-3.5 sm:py-4 rounded-2xl bg-[#26890c] hover:bg-[#2ea30f] border-b-4 border-[#185a07] active:border-b-0 active:translate-y-1 text-white font-black text-base shadow-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>{t.joinBtn}</span>
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </form>
+
+              {quizzes.length > 0 && (
+                <div className="mt-5 pt-4 border-t border-white/15">
+                  <p className="text-[11px] text-indigo-200/80 text-center mb-2.5">{t.quickCodes}</p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {quizzes.slice(0, 4).map((q) => (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => { setCode(q.code); setError(""); }}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        <span className="font-black text-amber-300">{q.code}</span>{" "}
+                        <span className="text-indigo-100">({q.subject})</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {showAvatarModal && (
+              <div onClick={() => setShowAvatarModal(false)} className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+                <div onClick={(e) => e.stopPropagation()} className="bg-[#3f2f7c] border-2 border-white/20 rounded-3xl p-5 sm:p-6 w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl animate-pop">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-2xl">{avatar}</span>
+                      <h3 className="text-lg sm:text-xl font-black">{t.chooseAvatarTitle}</h3>
+                    </div>
+                    <button type="button" onClick={() => setShowAvatarModal(false)} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-100 cursor-pointer">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 mb-4">
+                    <button
+                      type="button"
+                      onClick={() => setAvatarCat("all")}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${avatarCat === "all" ? "bg-amber-400 text-slate-950 shadow" : "bg-white/10 text-indigo-100 hover:bg-white/20"}`}
+                    >
+                      {t.catAll} ({ALL_AVATARS.length})
+                    </button>
+                    {AVATAR_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setAvatarCat(cat.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center gap-1 ${avatarCat === cat.id ? "bg-amber-400 text-slate-950 shadow" : "bg-white/10 text-indigo-100 hover:bg-white/20"}`}
+                      >
+                        <span>{cat.icon}</span>
+                        <span>{t[cat.labelKey]}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="overflow-y-auto pr-1 grid grid-cols-6 sm:grid-cols-8 gap-2">
+                    {displayedAvatars.map((av) => (
+                      <button
+                        key={av}
+                        type="button"
+                        onClick={() => { setAvatar(av); setShowAvatarModal(false); }}
+                        className={`aspect-square rounded-xl text-2xl flex items-center justify-center transition cursor-pointer border-2 ${
+                          avatar === av ? "bg-amber-400/35 border-amber-300 scale-105 shadow-lg" : "bg-white/10 border-transparent hover:bg-white/20 hover:scale-105"
+                        }`}
+                      >
+                        {av}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 8. SHARED VISUAL COMPONENTS
+      // ============================================================================
+      function CircularTimer({ timeLeft, timeLimit }) {
+        const radius = 22;
+        const circumference = 2 * Math.PI * radius;
+        const ratio = timeLimit > 0 ? Math.max(0, Math.min(1, timeLeft / timeLimit)) : 0;
+        const offset = circumference * (1 - ratio);
+        const urgent = timeLeft <= 5;
+        return (
+          <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
+            <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
+              <circle cx="28" cy="28" r={radius} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="5" />
+              <circle cx="28" cy="28" r={radius} fill="none" stroke={urgent ? "#f43f5e" : "#fbbf24"} strokeWidth="5" strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round" className="transition-all duration-500" />
+            </svg>
+            <span className={`absolute font-black text-base ${urgent ? "text-rose-300 animate-pulse" : "text-white"}`}>{timeLeft}</span>
+          </div>
+        );
+      }
+
+      function AnswerDistributionChart({ t, question, counts }) {
+        if (!question) return null;
+        const total = Object.values(counts || {}).reduce((a, b) => a + b, 0) || 1;
+        return (
+          <div className="mt-5 bg-black/25 rounded-2xl p-4 text-left">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-200 mb-3 flex items-center gap-1.5">
+              <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
+              <span>{t.distributionTitle}</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
+              {question.options.map((opt, idx) => {
+                const tile = KAHOOT_TILE_STYLES[idx % KAHOOT_TILE_STYLES.length];
+                const val = counts?.[opt.id] || 0;
+                const pct = Math.round((val / total) * 100);
+                return (
+                  <div key={opt.id} className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-black text-white">{val}</span>
+                    <div className="w-full h-16 bg-white/10 rounded-xl flex items-end overflow-hidden p-1">
+                      <div className={`w-full rounded-lg ${tile.bar} transition-all duration-500`} style={{ height: `${Math.max(12, pct)}%` }} />
+                    </div>
+                    <div className="flex items-center gap-1 text-[11px] font-bold text-indigo-100 truncate max-w-full">
+                      <span>{tile.shape}</span>
+                      {opt.isCorrect && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 9. SOLO KAHOOT GAME
+      // ============================================================================
+      function SoloKahootGame({ t, quiz, student, onZoomImage, onFinishSave, onExitHome }) {
+        const [phase, setPhase] = useState("countdown");
+        const [countdown, setCountdown] = useState(3);
+        const [qIndex, setQIndex] = useState(0);
+        const [timeLeft, setTimeLeft] = useState(quiz.questions[0]?.timeLimit || 20);
+        const [selectedIds, setSelectedIds] = useState([]);
+        const [score, setScore] = useState(0);
+        const [streak, setStreak] = useState(0);
+        const [correctCount, setCorrectCount] = useState(0);
+        const [wrongCount, setWrongCount] = useState(0);
+        const [times, setTimes] = useState([]);
+        const [lastResult, setLastResult] = useState(null);
+        const [lastDist, setLastDist] = useState({});
+        const [questionStats, setQuestionStats] = useState([]);
+        const [bots, setBots] = useState(() =>
+          DEMO_BOTS.map((b, i) => ({ id: `bot_${i}`, name: b.name, avatar: b.avatar, score: 0, streak: 0, correct: 0, wrong: 0, totalTime: 0 }))
+        );
+
+        const qStartRef = useRef(Date.now());
+        const savedRef = useRef(false);
+        const question = quiz.questions[qIndex];
+
+        useEffect(() => {
+          if (phase !== "countdown") return;
+          if (countdown <= 0) {
+            soundFX.playCountdown(true);
+            qStartRef.current = Date.now();
+            setTimeLeft(question?.timeLimit || 20);
+            setPhase("question");
+            return;
+          }
+          soundFX.playCountdown(false);
+          const timer = setTimeout(() => setCountdown((c) => c - 1), 800);
+          return () => clearTimeout(timer);
+        }, [phase, countdown, question]);
+
+        useEffect(() => {
+          if (phase !== "question" || !question) return;
+          if (timeLeft <= 0) { finalizeAnswer([], true); return; }
+          if (timeLeft <= 5) soundFX.playTick();
+          const timer = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
+          return () => clearTimeout(timer);
+        }, [phase, timeLeft, question]);
+
+        const finalizeAnswer = (chosenIds, isTimeout) => {
+          if (!question || phase !== "question") return;
+          const elapsed = isTimeout ? question.timeLimit : Math.min(question.timeLimit, Math.max(0.2, (Date.now() - qStartRef.current) / 1000));
+          const isCorrect = !isTimeout && evaluateOptions(question, chosenIds);
+          const { base, bonus, total } = computeKahootScore(question.points, elapsed, question.timeLimit, isCorrect, streak);
+
+          if (isCorrect) {
+            soundFX.playCorrect();
+            setScore((s) => s + total);
+            setStreak((st) => st + 1);
+            setCorrectCount((c) => c + 1);
+          } else {
+            soundFX.playWrong();
+            setStreak(0);
+            setWrongCount((w) => w + 1);
+          }
+          setTimes((prev) => [...prev, elapsed]);
+
+          const dist = {};
+          question.options.forEach((o) => (dist[o.id] = 0));
+          chosenIds.forEach((id) => { if (dist[id] !== undefined) dist[id] += 1; });
+
+          let botCorrectInQ = 0;
+          const nextBots = bots.map((b) => {
+            const botOk = Math.random() > 0.35;
+            const botElapsed = 2 + Math.random() * (question.timeLimit * 0.65);
+            const res = computeKahootScore(question.points, botElapsed, question.timeLimit, botOk, b.streak);
+            const correctOpts = question.options.filter((o) => o.isCorrect);
+            const wrongOpts = question.options.filter((o) => !o.isCorrect);
+            const pickedId = botOk ? correctOpts[0]?.id : wrongOpts[Math.floor(Math.random() * wrongOpts.length)]?.id || question.options[0]?.id;
+            if (pickedId !== undefined && dist[pickedId] !== undefined) dist[pickedId] += 1;
+            if (botOk) botCorrectInQ += 1;
+            return { ...b, score: b.score + res.total, streak: botOk ? b.streak + 1 : 0, correct: b.correct + (botOk ? 1 : 0), wrong: b.wrong + (botOk ? 0 : 1), totalTime: b.totalTime + botElapsed };
+          });
+          setBots(nextBots);
+          setLastDist(dist);
+          setQuestionStats((prev) => [...prev, { text: question.text, attempts: 1 + bots.length, correct: (isCorrect ? 1 : 0) + botCorrectInQ }]);
+          setLastResult({ isCorrect, isTimeout, base, bonus, total, correctTexts: question.options.filter((o) => o.isCorrect).map((o) => o.text).join(", ") });
+          setPhase("feedback");
+        };
+
+        const getRankedPlayers = () => {
+          const avgUserTime = times.length ? Number((times.reduce((a, b) => a + b, 0) / times.length).toFixed(1)) : 0;
+          return [
+            { id: student.id || "user", name: student.name, avatar: student.avatar, score, correct: correctCount, wrong: wrongCount, avgTime: avgUserTime, isUser: true },
+            ...bots.map((b) => ({ ...b, avgTime: b.correct + b.wrong > 0 ? Number((b.totalTime / (b.correct + b.wrong)).toFixed(1)) : 0, isUser: false })),
+          ].sort((a, b) => b.score - a.score);
+        };
+
+        const handleNextAfterFeedback = () => {
+          if (qIndex + 1 >= quiz.questions.length) {
+            soundFX.playFanfare();
+            if (!savedRef.current) {
+              savedRef.current = true;
+              onFinishSave({ id: `solo_${Date.now()}`, quizId: quiz.id, code: quiz.code, subject: quiz.subject, title: quiz.title, mode: "solo", createdAt: new Date().toISOString(), players: getRankedPlayers(), questionStats });
+            }
+            setPhase("podium");
+          } else {
+            setPhase("leaderboard");
+          }
+        };
+
+        const handleNextQuestion = () => {
+          const nextIdx = qIndex + 1;
+          setQIndex(nextIdx);
+          setSelectedIds([]);
+          setTimeLeft(quiz.questions[nextIdx]?.timeLimit || 20);
+          qStartRef.current = Date.now();
+          setPhase("question");
+        };
+
+        const handleReplay = () => {
+          savedRef.current = false;
+          setQIndex(0); setScore(0); setStreak(0); setCorrectCount(0); setWrongCount(0); setTimes([]); setSelectedIds([]); setQuestionStats([]);
+          setBots(DEMO_BOTS.map((b, i) => ({ id: `bot_${i}`, name: b.name, avatar: b.avatar, score: 0, streak: 0, correct: 0, wrong: 0, totalTime: 0 })));
+          setCountdown(3); setPhase("countdown");
+        };
+
+        if (phase === "countdown") {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-[68vh] text-center animate-pop">
+              <span className="px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-extrabold tracking-widest text-amber-300 mb-4">{quiz.subject} • {quiz.code}</span>
+              <h2 className="text-3xl sm:text-4xl font-black mb-6">{t.getReady}</h2>
+              <div key={countdown} className="w-32 h-32 sm:w-40 sm:h-40 rounded-3xl bg-amber-400 text-slate-950 flex items-center justify-center text-6xl sm:text-7xl font-black shadow-2xl animate-pop">
+                {countdown > 0 ? countdown : t.goText}
+              </div>
+            </div>
+          );
+        }
+
+        if (phase === "question" && question) {
+          return (
+            <div className="max-w-4xl mx-auto space-y-5 animate-pop">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#453588]/85 border border-white/20 rounded-2xl px-4 py-2.5">
+                <div className="flex items-center gap-3">
+                  <CircularTimer timeLeft={timeLeft} timeLimit={question.timeLimit} />
+                  <div>
+                    <div className="text-xs font-extrabold uppercase text-amber-300">{t.questionOf} {qIndex + 1} / {quiz.questions.length}</div>
+                    <div className="text-xs text-indigo-200 font-bold">{quiz.subject}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  {streak > 1 && (
+                    <span className="px-3 py-1 rounded-full bg-orange-500/25 border border-orange-400/50 text-orange-200 text-xs font-black flex items-center gap-1">
+                      <Flame className="w-3.5 h-3.5 text-orange-400" /> {t.streak}: {streak}
+                    </span>
+                  )}
+                  <span className="px-3.5 py-1.5 rounded-xl bg-black/25 font-black text-sm">{student.avatar} {score} {t.pts}</span>
+                </div>
+              </div>
+
+              <div className="bg-white text-[#292059] rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+                <h3 className="text-xl sm:text-2xl md:text-3xl font-black leading-snug">{question.text}</h3>
+                {question.type === "multiple" && <p className="text-xs font-bold text-indigo-500 mt-2">{t.selectMultipleHint}</p>}
+                {question.image && (
+                  <div className="mt-4 inline-block relative group cursor-zoom-in" onClick={() => onZoomImage(question.image)}>
+                    <img src={question.image} alt="Question Visual" className="max-h-56 mx-auto rounded-2xl border-2 border-indigo-100 shadow" />
+                    <span className="absolute bottom-2 right-2 p-1.5 rounded-lg bg-black/60 text-white opacity-80 group-hover:opacity-100"><ZoomIn className="w-4 h-4" /></span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {question.options.map((opt, idx) => {
+                  const tile = KAHOOT_TILE_STYLES[idx % KAHOOT_TILE_STYLES.length];
+                  const isSelected = selectedIds.includes(opt.id);
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => {
+                        if (question.type === "multiple") setSelectedIds((p) => (p.includes(opt.id) ? p.filter((x) => x !== opt.id) : [...p, opt.id]));
+                        else finalizeAnswer([opt.id], false);
+                      }}
+                      className={`${tile.bg} ${tile.border} ${isSelected ? "ring-4 ring-white scale-[1.01]" : ""} rounded-2xl p-5 sm:p-6 text-left text-white font-extrabold flex items-center gap-3.5 shadow-xl active:translate-y-0.5 transition cursor-pointer`}
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-black/20 flex items-center justify-center text-2xl font-black shrink-0">{tile.shape}</span>
+                      <span className="text-base sm:text-lg leading-snug">{opt.text}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {question.type === "multiple" && (
+                <div className="flex justify-center pt-1">
+                  <button disabled={selectedIds.length === 0} onClick={() => finalizeAnswer(selectedIds, false)} className="px-8 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 font-black text-base shadow-xl cursor-pointer">
+                    {t.submitMultiple} →
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        if (phase === "feedback" && lastResult) {
+          return (
+            <div className="max-w-2xl mx-auto text-center animate-pop">
+              <div className={`rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-white/20 ${lastResult.isCorrect ? "bg-[#26890c]" : "bg-[#c81634]"}`}>
+                <div className="flex justify-center mb-3">{lastResult.isCorrect ? <CheckCircle2 className="w-16 h-16 text-white" /> : <XCircle className="w-16 h-16 text-white" />}</div>
+                <h2 className="text-2xl sm:text-3xl font-black mb-2">{lastResult.isTimeout ? t.timeoutTitle : lastResult.isCorrect ? t.correctTitle : t.wrongTitle}</h2>
+                {lastResult.isCorrect ? (
+                  <div className="space-y-1">
+                    <div className="text-3xl sm:text-4xl font-black text-amber-300">+{lastResult.total} {t.pts}</div>
+                    {lastResult.bonus > 0 && <div className="text-xs font-bold text-white/90">🔥 {t.streakBonus}: +{lastResult.bonus}</div>}
+                  </div>
+                ) : (
+                  <p className="text-sm font-bold text-white/90 mt-2">{t.correctWas} <span className="underline">{lastResult.correctTexts}</span></p>
+                )}
+                <AnswerDistributionChart t={t} question={question} counts={lastDist} />
+                <button onClick={handleNextAfterFeedback} className="mt-6 px-8 py-3.5 rounded-2xl bg-white text-[#292059] font-black text-base shadow-xl hover:scale-105 transition cursor-pointer">
+                  {t.nextBtn} →
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        if (phase === "leaderboard") {
+          const ranked = getRankedPlayers();
+          return (
+            <div className="max-w-xl mx-auto bg-[#453588]/90 border-2 border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop">
+              <h2 className="text-2xl sm:text-3xl font-black text-center mb-5 flex items-center justify-center gap-2"><Trophy className="w-7 h-7 text-amber-300" /> {t.leaderboardTitle}</h2>
+              <div className="space-y-2.5 mb-6">
+                {ranked.slice(0, 5).map((p, idx) => (
+                  <div key={p.id} className={`flex items-center justify-between px-4 py-3 rounded-2xl font-bold ${p.isUser ? "bg-amber-400 text-slate-950 shadow-lg" : "bg-white/10 text-white"}`}>
+                    <div className="flex items-center gap-3">
+                      <span className="w-7 h-7 rounded-lg bg-black/20 flex items-center justify-center font-black text-sm">{idx + 1}</span>
+                      <span className="text-xl">{p.avatar}</span>
+                      <span>{p.name}</span>
+                    </div>
+                    <span className="font-black">{p.score} {t.pts}</span>
+                  </div>
+                ))}
+              </div>
+              <button onClick={handleNextQuestion} className="w-full py-3.5 rounded-2xl bg-[#26890c] hover:bg-[#2ea30f] border-b-4 border-[#185a07] text-white font-black text-base shadow-xl cursor-pointer">
+                {t.nextQuestion} →
+              </button>
+            </div>
+          );
+        }
+
+        const ranked = getRankedPlayers();
+        const top3 = ranked.slice(0, 3);
+        const avgUserTime = times.length ? (times.reduce((a, b) => a + b, 0) / times.length).toFixed(1) : "0.0";
+        const accPct = correctCount + wrongCount > 0 ? Math.round((correctCount / (correctCount + wrongCount)) * 100) : 0;
+
+        return (
+          <div className="max-w-3xl mx-auto text-center relative animate-pop">
+            <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+              {["#fbbf24", "#f472b6", "#34d399", "#60a5fa", "#a78bfa"].map((clr, idx) => (
+                <div key={idx} className="w-3 h-3 rounded-sm absolute top-12 animate-confetti" style={{ left: `${15 + idx * 18}%`, backgroundColor: clr, animationDelay: `${idx * 0.3}s` }} />
+              ))}
+            </div>
+            <div className="relative z-10 bg-[#453588]/90 border-2 border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl">
+              <Crown className="w-12 h-12 text-amber-300 mx-auto mb-2" />
+              <h2 className="text-3xl sm:text-4xl font-black mb-6">{t.podiumTitle}</h2>
+              <div className="flex items-end justify-center gap-3 sm:gap-5 mb-8 pt-4">
+                {[top3[1], top3[0], top3[2]].map((p, idx) => {
+                  if (!p) return null;
+                  const place = idx === 1 ? 1 : idx === 0 ? 2 : 3;
+                  const heights = { 1: "h-36 sm:h-44 bg-amber-400 text-slate-950", 2: "h-28 sm:h-32 bg-slate-200 text-slate-950", 3: "h-24 sm:h-28 bg-amber-700 text-white" };
+                  return (
+                    <div key={p.id} className="flex flex-col items-center w-28 sm:w-36">
+                      <div className="text-2xl sm:text-3xl mb-1">{p.avatar}</div>
+                      <div className="font-black text-xs sm:text-sm truncate max-w-full mb-1">{p.name}</div>
+                      <div className={`w-full rounded-t-2xl flex flex-col items-center justify-center p-2 shadow-xl ${heights[place]}`}>
+                        <div className="text-2xl sm:text-3xl font-black">#{place}</div>
+                        <div className="text-xs font-extrabold">{p.score} {t.pts}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+                <div className="bg-white/10 rounded-2xl p-3"><div className="text-[11px] text-indigo-200">{t.totalScore}</div><div className="text-xl font-black text-amber-300">{score}</div></div>
+                <div className="bg-white/10 rounded-2xl p-3"><div className="text-[11px] text-indigo-200">{t.correctAnswers}</div><div className="text-xl font-black text-emerald-300">{correctCount} / {wrongCount}</div></div>
+                <div className="bg-white/10 rounded-2xl p-3"><div className="text-[11px] text-indigo-200">{t.accuracy}</div><div className="text-xl font-black text-sky-300">{accPct}%</div></div>
+                <div className="bg-white/10 rounded-2xl p-3"><div className="text-[11px] text-indigo-200">{t.avgTime}</div><div className="text-xl font-black text-fuchsia-300">{avgUserTime}s</div></div>
+              </div>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button onClick={handleReplay} className="px-6 py-3 rounded-2xl bg-[#26890c] hover:bg-[#2ea30f] font-black flex items-center gap-2 cursor-pointer"><RotateCcw className="w-4 h-4" /> {t.playAgain}</button>
+                <button onClick={onExitHome} className="px-6 py-3 rounded-2xl bg-white/15 hover:bg-white/25 font-black flex items-center gap-2 cursor-pointer"><Home className="w-4 h-4" /> {t.homeBtn}</button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 10. LIVE STUDENT ROOM
+      // ============================================================================
+      function LiveStudentRoom({ t, session, student, onSubmitAnswer, onZoomImage, onExitHome }) {
+        const [selectedIds, setSelectedIds] = useState([]);
+        const [timeLeft, setTimeLeft] = useState(20);
+        const currentQ = session?.quiz?.questions?.[session.currentIndex];
+        const me = session?.players?.[student.id];
+        const myAns = currentQ ? me?.answers?.[currentQ.id] : null;
+
+        useEffect(() => { setSelectedIds([]); }, [session?.currentIndex]);
+
+        useEffect(() => {
+          if (!session || session.status !== "active" || !currentQ || !session.questionStartedAt) return;
+          const updateTimer = () => setTimeLeft(Math.max(0, currentQ.timeLimit - Math.floor((Date.now() - session.questionStartedAt) / 1000)));
+          updateTimer();
+          const interval = setInterval(updateTimer, 500);
+          return () => clearInterval(interval);
+        }, [session?.status, session?.questionStartedAt, currentQ]);
+
+        if (!session) {
+          return (
+            <div className="max-w-md mx-auto text-center bg-[#453588]/90 rounded-3xl p-8">
+              <p className="font-bold mb-4">{t.errInvalidCode}</p>
+              <button onClick={onExitHome} className="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black cursor-pointer">{t.homeBtn}</button>
+            </div>
+          );
+        }
+
+        if (session.status === "lobby") {
+          return (
+            <div className="max-w-md mx-auto text-center bg-[#453588]/90 border-2 border-white/20 rounded-3xl p-8 shadow-2xl animate-pop">
+              <div className="text-5xl mb-3">{student.avatar}</div>
+              <h2 className="text-2xl font-black mb-1">{t.youAreIn}</h2>
+              <p className="text-amber-300 font-black text-lg mb-4">{student.name}</p>
+              <p className="text-sm text-indigo-200 animate-pulse">{t.waitingForHost}</p>
+            </div>
+          );
+        }
+
+        if (session.status === "finished") {
+          const ranked = Object.values(session.players || {}).sort((a, b) => b.score - a.score);
+          const myRank = ranked.findIndex((p) => p.id === student.id) + 1;
+          return (
+            <div className="max-w-lg mx-auto text-center bg-[#453588]/90 border-2 border-white/20 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop">
+              <Crown className="w-12 h-12 text-amber-300 mx-auto mb-2" />
+              <h2 className="text-3xl font-black mb-1">{t.podiumTitle}</h2>
+              <p className="text-amber-300 font-black text-base mb-5">{t.yourRank}: #{myRank} / {ranked.length} • {student.avatar} {me?.score || 0} {t.pts}</p>
+              <div className="space-y-2 text-left mb-6">
+                {ranked.slice(0, 5).map((p, idx) => (
+                  <div key={p.id} className={`flex items-center justify-between px-4 py-2.5 rounded-2xl font-bold text-sm ${p.id === student.id ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white"}`}>
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-lg bg-black/20 flex items-center justify-center font-black text-xs">{idx + 1}</span>
+                      <span className="text-lg">{p.avatar || "🎓"}</span>
+                      <span className="truncate max-w-[150px] sm:max-w-[220px]">{p.name}</span>
+                    </div>
+                    <span className="font-black">{p.score} {t.pts}</span>
+                  </div>
+                ))}
+                {myRank > 5 && me && (
+                  <div className="pt-2 border-t border-white/15">
+                    <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm shadow-lg">
+                      <div className="flex items-center gap-2.5">
+                        <span className="px-2 py-0.5 rounded-lg bg-black/15 text-xs">#{myRank}</span>
+                        <span className="text-lg">{me.avatar || student.avatar}</span>
+                        <span>{me.name}</span>
+                      </div>
+                      <span>{me.score} {t.pts}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <button onClick={onExitHome} className="px-6 py-3 rounded-2xl bg-amber-400 text-slate-950 font-black cursor-pointer">{t.homeBtn}</button>
+            </div>
+          );
+        }
+
+        const handleAnswer = (chosen) => {
+          if (!currentQ || myAns || session.status === "paused") return;
+          const elapsed = session.questionStartedAt ? (Date.now() - session.questionStartedAt) / 1000 : 1;
+          if (evaluateOptions(currentQ, chosen)) soundFX.playCorrect(); else soundFX.playWrong();
+          onSubmitAnswer(currentQ.id, chosen, Math.min(currentQ.timeLimit, Math.max(0.1, elapsed)));
+        };
+
+        return (
+          <div className="max-w-4xl mx-auto space-y-5 animate-pop">
+            {session.status === "paused" && <div className="p-3 rounded-2xl bg-amber-400 text-slate-950 font-black text-center">{t.pausedBanner}</div>}
+            <div className="flex items-center justify-between bg-[#453588]/85 border border-white/20 rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <CircularTimer timeLeft={timeLeft} timeLimit={currentQ?.timeLimit || 20} />
+                <span className="px-2.5 py-1 rounded-lg bg-rose-500 text-xs font-black">{t.liveBadge}</span>
+              </div>
+              <div className="font-black text-sm sm:text-base">{student.avatar} {me?.score || 0} {t.pts}</div>
+            </div>
+            {currentQ && (
+              <>
+                <div className="bg-white text-[#292059] rounded-3xl p-6 text-center shadow-2xl">
+                  <h3 className="text-xl sm:text-2xl font-black">{currentQ.text}</h3>
+                  {currentQ.image && <img src={currentQ.image} alt="Question" onClick={() => onZoomImage(currentQ.image)} className="max-h-52 mx-auto mt-4 rounded-xl cursor-zoom-in" />}
+                </div>
+                {myAns ? (
+                  <div className={`rounded-3xl p-6 text-center font-black text-xl ${myAns.isCorrect ? "bg-[#26890c]" : "bg-[#c81634]"}`}>
+                    {myAns.isCorrect ? `${t.correctTitle} (+${myAns.gained} ${t.pts})` : t.wrongTitle}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentQ.options.map((opt, idx) => {
+                      const tile = KAHOOT_TILE_STYLES[idx % KAHOOT_TILE_STYLES.length];
+                      const isSelected = selectedIds.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          onClick={() => {
+                            if (currentQ.type === "multiple") setSelectedIds((p) => (p.includes(opt.id) ? p.filter((x) => x !== opt.id) : [...p, opt.id]));
+                            else handleAnswer([opt.id]);
+                          }}
+                          className={`${tile.bg} ${tile.border} ${isSelected ? "ring-4 ring-white" : ""} rounded-2xl p-5 text-left text-white font-extrabold flex items-center gap-3 cursor-pointer`}
+                        >
+                          <span className="text-2xl font-black">{tile.shape}</span>
+                          <span className="text-lg">{opt.text}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {!myAns && currentQ.type === "multiple" && (
+                  <div className="flex justify-center">
+                    <button disabled={selectedIds.length === 0} onClick={() => handleAnswer(selectedIds)} className="px-7 py-3 rounded-2xl bg-amber-400 text-slate-950 font-black cursor-pointer disabled:opacity-40">{t.submitMultiple}</button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 11. TEACHER / ADMIN DASHBOARD
+      // ============================================================================
+      function TeacherAdminDashboard({ t, adminTab, setAdminTab, quizzes, liveSessions, activeLivePin, setActiveLivePin, sessionHistory, onPersistQuiz, onDeleteQuiz, onUpsertLiveSession, onSaveHistory, onLogout, showToast, onZoomImage }) {
+        const [search, setSearch] = useState("");
+        const [diffFilter, setDiffFilter] = useState("all");
+        const [editingQuiz, setEditingQuiz] = useState(null);
+        const [showCreateQuiz, setShowCreateQuiz] = useState(false);
+        const [addQQuiz, setAddQQuiz] = useState(null);
+        const [copiedId, setCopiedId] = useState(null);
+
+        const filteredQuizzes = useMemo(() => {
+          return quizzes.filter((q) => {
+            const matchSearch = !search.trim() || q.subject.toLowerCase().includes(search.toLowerCase()) || q.code.toLowerCase().includes(search.toLowerCase()) || q.title.toLowerCase().includes(search.toLowerCase());
+            const matchDiff = diffFilter === "all" || (q.difficulty || "medium") === diffFilter;
+            return matchSearch && matchDiff;
+          });
+        }, [quizzes, search, diffFilter]);
+
+        const handleLaunchHostLobby = (quiz) => {
+          const pin = quiz.code.toUpperCase();
+          onUpsertLiveSession(pin, { pin, quizId: quiz.id, quiz, status: "lobby", currentIndex: 0, questionStartedAt: null, players: {}, createdAt: new Date().toISOString() });
+          setActiveLivePin(pin);
+          setAdminTab("host");
+          showToast(`${pin} — Host Lobby ochildi!`);
+        };
+
+        return (
+          <div className="space-y-6 animate-pop">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-2xl sm:text-3xl font-black flex items-center gap-2"><Shield className="w-7 h-7 text-amber-300 shrink-0" /> {t.adminTitle}</h2>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border bg-emerald-500/20 border-emerald-400/40 text-emerald-200">
+                    <Wifi className="w-3 h-3" /> {t.readyStatus}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-indigo-200 mt-1">{t.adminDesc}</p>
+              </div>
+              <button onClick={onLogout} className="px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold text-xs sm:text-sm flex items-center gap-2 transition cursor-pointer no-print">
+                <LogOut className="w-4 h-4" /> {t.logoutBtn}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2 bg-[#2a1f58]/70 p-1.5 rounded-2xl border border-white/15 no-print">
+              {[
+                { id: "quizzes", label: t.tabQuizzes, icon: BookOpen },
+                { id: "host", label: t.tabHost, icon: Radio },
+                { id: "results", label: t.tabResults, icon: BarChart3 },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const active = adminTab === tab.id;
+                return (
+                  <button key={tab.id} onClick={() => setAdminTab(tab.id)} className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${active ? "bg-amber-400 text-slate-950 shadow-lg" : "text-indigo-200 hover:bg-white/10"}`}>
+                    <Icon className="w-4 h-4 shrink-0" /> <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {adminTab === "quizzes" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="w-4 h-4 text-indigo-300 absolute left-3.5 top-3" />
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPlaceholder} className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder-indigo-200/70 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-300" />
+                  </div>
+                  <select value={diffFilter} onChange={(e) => setDiffFilter(e.target.value)} className="px-3.5 py-2.5 rounded-xl bg-[#453588] border border-white/20 text-white text-sm font-bold cursor-pointer">
+                    <option value="all">{t.all}</option>
+                    <option value="easy">{t.easy}</option>
+                    <option value="medium">{t.medium}</option>
+                    <option value="hard">{t.hard}</option>
+                  </select>
+                  <button onClick={() => { setEditingQuiz(null); setShowCreateQuiz(true); }} className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm flex items-center gap-1.5 shadow-lg cursor-pointer">
+                    <Plus className="w-4 h-4" /> {t.createQuiz}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredQuizzes.map((quiz) => (
+                    <div key={quiz.id} className="bg-[#453588]/85 border border-white/20 rounded-3xl p-5 shadow-xl flex flex-col justify-between gap-4">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 text-xs font-black tracking-widest">{quiz.code}</span>
+                              <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold uppercase text-indigo-200">{t[quiz.difficulty || "medium"]}</span>
+                            </div>
+                            <h3 className="text-xl font-black mt-2">{quiz.subject}</h3>
+                            <p className="text-xs text-indigo-200">{quiz.title}</p>
+                          </div>
+                          <button
+                            onClick={() => { navigator.clipboard?.writeText(quiz.code).catch(() => {}); setCopiedId(quiz.id); showToast(`${quiz.code} — ${t.copied}`); setTimeout(() => setCopiedId(null), 1600); }}
+                            title={t.copyCode}
+                            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition cursor-pointer"
+                          >
+                            {copiedId === quiz.id ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4 text-indigo-200" />}
+                          </button>
+                        </div>
+                        <div className="text-xs text-indigo-200 font-bold mt-3 flex items-center gap-2">
+                          <span>{quiz.questions.length} {t.questionsCount}</span>
+                          {quiz.questions.some((q) => q.image) && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-200"><ImageIcon className="w-3 h-3" /> Visual</span>}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
+                        <button onClick={() => handleLaunchHostLobby(quiz)} className="px-3.5 py-2 rounded-xl bg-[#26890c] hover:bg-[#2ea30f] text-white font-black text-xs flex items-center gap-1.5 cursor-pointer"><Radio className="w-3.5 h-3.5" /> <span>{t.hostLive}</span></button>
+                        <button onClick={() => setAddQQuiz(quiz)} className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 font-bold text-xs flex items-center gap-1 cursor-pointer"><Plus className="w-3.5 h-3.5" /> <span>{t.addQuestion}</span></button>
+                        <button onClick={() => { setEditingQuiz(quiz); setShowCreateQuiz(true); }} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-100 font-bold text-xs flex items-center gap-1 cursor-pointer"><Edit3 className="w-3.5 h-3.5" /> <span>{t.editQuiz}</span></button>
+                        <button onClick={() => { onDeleteQuiz(quiz.id); showToast(`${quiz.code} o'chirildi`); }} className="ml-auto p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {adminTab === "host" && (
+              <HostLobbyTab t={t} session={activeLivePin ? liveSessions[activeLivePin] : null} onUpdateSession={(data) => activeLivePin && onUpsertLiveSession(activeLivePin, data)} onSaveHistory={onSaveHistory} showToast={showToast} onZoomImage={onZoomImage} />
+            )}
+
+            {adminTab === "results" && <ResultsAnalyticsTab t={t} sessionHistory={sessionHistory} />}
+
+            {showCreateQuiz && (
+              <QuizEditorModal
+                t={t}
+                initialQuiz={editingQuiz}
+                onClose={() => { setShowCreateQuiz(false); setEditingQuiz(null); }}
+                onSave={(quizObj) => { onPersistQuiz(quizObj); setShowCreateQuiz(false); setEditingQuiz(null); showToast(`${quizObj.code} — saqlandi!`); }}
+              />
+            )}
+
+            {addQQuiz && (
+              <AddQuestionModal
+                t={t}
+                quiz={addQQuiz}
+                onClose={() => setAddQQuiz(null)}
+                onAdd={(newQ) => { onPersistQuiz({ ...addQQuiz, questions: [...addQQuiz.questions, newQ] }); setAddQQuiz(null); showToast("Savol qo'shildi!"); }}
+              />
+            )}
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 12. HOST LOBBY TAB
+      // ============================================================================
+      function HostLobbyTab({ t, session, onUpdateSession, onSaveHistory, showToast, onZoomImage }) {
+        if (!session) {
+          return (
+            <div className="bg-[#453588]/85 border border-white/20 rounded-3xl p-10 text-center">
+              <Radio className="w-12 h-12 text-amber-300 mx-auto mb-3 opacity-80" />
+              <p className="text-indigo-100 font-bold">{t.selectQuizToHost}</p>
+            </div>
+          );
+        }
+
+        const playersList = Object.values(session.players || {}).sort((a, b) => b.score - a.score);
+        const currentQ = session.quiz.questions[session.currentIndex];
+        const joinUrl = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}?pin=${session.pin}` : `?pin=${session.pin}`;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(joinUrl)}`;
+
+        const handleAddDemoBots = () => {
+          const nextPlayers = { ...(session.players || {}) };
+          const existingCount = Object.keys(nextPlayers).length;
+          const usedAvatars = new Set(Object.values(nextPlayers).map((p) => p.avatar));
+          const names = ["Aziza", "Jasur", "Madina", "Bekzod", "Dilnoza", "Sardor", "Malika", "Timur", "Sevara", "Oybek", "Shahzoda", "Umid", "Zarina", "Farrux", "Nilufar", "Bobur", "Kamola", "Sherzod", "Guli", "Doston", "Nigora", "Sanjar", "Mohira", "Rustam"];
+          for (let i = 0; i < 10; i++) {
+            const idx = existingCount + i + 1;
+            const id = `demo_bot_${Date.now()}_${i}`;
+            const available = ALL_AVATARS.filter((a) => !usedAvatars.has(a));
+            const picked = available.length ? available[Math.floor(Math.random() * available.length)] : getRandomAvatar();
+            usedAvatars.add(picked);
+            nextPlayers[id] = { id, name: `${names[(idx - 1) % names.length]} #${idx}`, avatar: picked, score: 0, streak: 0, correct: 0, wrong: 0, totalTime: 0, answers: {}, isBot: true };
+          }
+          onUpdateSession({ ...session, players: nextPlayers });
+          showToast(`+10 demo o'quvchi qo'shildi! (${Object.keys(nextPlayers).length})`);
+        };
+
+        const simulateBotsForQuestion = (q, currentPlayers) => {
+          const updated = { ...currentPlayers };
+          Object.keys(updated).forEach((pid) => {
+            const p = updated[pid];
+            if (!p.isBot || p.answers?.[q.id]) return;
+            const isCorrect = Math.random() > 0.32;
+            const elapsed = 2 + Math.random() * (q.timeLimit * 0.65);
+            const { total } = computeKahootScore(q.points, elapsed, q.timeLimit, isCorrect, p.streak || 0);
+            const correctOpts = q.options.filter((o) => o.isCorrect);
+            const wrongOpts = q.options.filter((o) => !o.isCorrect);
+            const chosen = isCorrect ? correctOpts.map((o) => o.id) : [wrongOpts[Math.floor(Math.random() * wrongOpts.length)]?.id || q.options[0].id];
+            updated[pid] = { ...p, score: (p.score || 0) + total, streak: isCorrect ? (p.streak || 0) + 1 : 0, correct: (p.correct || 0) + (isCorrect ? 1 : 0), wrong: (p.wrong || 0) + (isCorrect ? 0 : 1), totalTime: (p.totalTime || 0) + elapsed, answers: { ...(p.answers || {}), [q.id]: { selectedIds: chosen, isCorrect, gained: total } } };
+          });
+          return updated;
+        };
+
+        const handleStart = () => {
+          soundFX.playCountdown(true);
+          onUpdateSession({ ...session, status: "active", currentIndex: 0, questionStartedAt: Date.now(), players: simulateBotsForQuestion(session.quiz.questions[0], session.players || {}) });
+        };
+
+        const handleNext = () => {
+          if (session.currentIndex + 1 >= session.quiz.questions.length) { handleFinish(); return; }
+          const nextIdx = session.currentIndex + 1;
+          onUpdateSession({ ...session, status: "active", currentIndex: nextIdx, questionStartedAt: Date.now(), players: simulateBotsForQuestion(session.quiz.questions[nextIdx], session.players || {}) });
+        };
+
+        const handleFinish = () => {
+          soundFX.playFanfare();
+          const finalPlayers = Object.values(session.players || {}).map((p) => {
+            const tot = (p.correct || 0) + (p.wrong || 0);
+            return { ...p, avgTime: tot > 0 ? Number(((p.totalTime || 0) / tot).toFixed(1)) : 0 };
+          }).sort((a, b) => b.score - a.score);
+          const qStats = session.quiz.questions.map((q) => {
+            let attempts = 0, correct = 0;
+            finalPlayers.forEach((p) => { if (p.answers?.[q.id]) { attempts++; if (p.answers[q.id].isCorrect) correct++; } });
+            return { text: q.text, attempts, correct };
+          });
+          onSaveHistory({ id: `live_${Date.now()}`, quizId: session.quiz.id, code: session.pin, subject: session.quiz.subject, title: session.quiz.title, mode: "live", createdAt: new Date().toISOString(), players: finalPlayers, questionStats: qStats });
+          onUpdateSession({ ...session, status: "finished" });
+          showToast("Bellashuv yakunlandi va tarixga saqlandi!");
+        };
+
+        const distCounts = {};
+        if (currentQ) {
+          currentQ.options.forEach((o) => (distCounts[o.id] = 0));
+          playersList.forEach((p) => p.answers?.[currentQ.id]?.selectedIds?.forEach((id) => { if (distCounts[id] !== undefined) distCounts[id] += 1; }));
+        }
+
+        return (
+          <div className="space-y-6">
+            <div className="bg-[#453588]/90 border-2 border-white/20 rounded-3xl p-6 shadow-2xl grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+              <div className="md:col-span-2 text-center md:text-left">
+                <p className="text-xs sm:text-sm text-indigo-200 font-bold">{t.joinWithPin}</p>
+                <div className="text-4xl sm:text-6xl font-black tracking-[0.18em] text-amber-300 my-2">{session.pin}</div>
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 mt-3">
+                  <button onClick={() => { navigator.clipboard?.writeText(joinUrl).catch(() => {}); showToast(t.copied); }} className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer"><Link2 className="w-3.5 h-3.5" /> {t.copyLink}</button>
+                  <button onClick={handleAddDemoBots} className="px-3.5 py-2 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 text-xs font-bold cursor-pointer">{t.addDemoBots}</button>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/25 text-xs font-black"><Users className="w-4 h-4 text-emerald-300" /> {playersList.length} {t.playersJoined}</span>
+                </div>
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 mt-5">
+                  {session.status === "lobby" && (
+                    <button onClick={handleStart} className="px-6 py-3 rounded-2xl bg-[#26890c] hover:bg-[#2ea30f] font-black flex items-center gap-2 shadow-lg cursor-pointer"><Play className="w-4 h-4" /> {t.startGame}</button>
+                  )}
+                  {(session.status === "active" || session.status === "paused") && (
+                    <>
+                      <button onClick={handleNext} className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black cursor-pointer">{t.nextQuestion} →</button>
+                      <button onClick={() => onUpdateSession({ ...session, status: session.status === "paused" ? "active" : "paused" })} className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 font-bold flex items-center gap-1.5 cursor-pointer">
+                        {session.status === "paused" ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />} {session.status === "paused" ? t.resume : t.pause}
+                      </button>
+                      <button onClick={handleFinish} className="px-4 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 font-bold flex items-center gap-1.5 cursor-pointer"><Square className="w-4 h-4" /> {t.finishLive}</button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col items-center justify-center">
+                <div className="p-3 bg-white rounded-2xl shadow-xl"><img src={qrUrl} alt="Join QR Code" className="w-36 h-36 sm:w-40 sm:h-40" /></div>
+                <span className="text-[11px] font-bold text-indigo-200 mt-2">Scan to Join ({session.pin})</span>
+              </div>
+            </div>
+
+            {(session.status === "active" || session.status === "paused") && currentQ && (
+              <div className="bg-[#453588]/85 border border-white/20 rounded-3xl p-5 sm:p-6">
+                <div className="text-xs font-extrabold uppercase text-amber-300 mb-1">{t.questionOf} {session.currentIndex + 1} / {session.quiz.questions.length}</div>
+                <h3 className="text-xl font-black">{currentQ.text}</h3>
+                {currentQ.image && <img src={currentQ.image} alt="Question preview" onClick={() => onZoomImage(currentQ.image)} className="max-h-44 mt-3 rounded-xl bg-white cursor-zoom-in" />}
+                <AnswerDistributionChart t={t} question={currentQ} counts={distCounts} />
+              </div>
+            )}
+
+            <div className="bg-[#453588]/85 border border-white/20 rounded-3xl p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="text-lg font-black flex items-center gap-2">
+                  {session.status === "lobby" ? <Users className="w-5 h-5 text-emerald-300" /> : <Trophy className="w-5 h-5 text-amber-300" />}
+                  <span>{session.status === "lobby" ? t.participantsBadge : t.leaderboardTitle}</span>
+                </h3>
+                <span className="px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 text-xs sm:text-sm font-black">{t.participantsBadge}: {playersList.length}</span>
+              </div>
+              {playersList.length === 0 ? (
+                <p className="text-sm text-indigo-200">{t.waitingForHost}</p>
+              ) : session.status === "lobby" ? (
+                <div className="max-h-72 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
+                  {playersList.map((p) => (
+                    <div key={p.id} className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/10 border border-white/15 font-bold text-xs sm:text-sm animate-pop">
+                      <span className="text-xl shrink-0">{p.avatar || "🎓"}</span>
+                      <span className="truncate">{p.name}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="max-h-80 overflow-y-auto pr-1 space-y-2.5">
+                  {playersList.slice(0, 10).map((p, idx) => (
+                    <div key={p.id} className="flex items-center justify-between px-4 py-3 rounded-2xl bg-white/10 font-bold">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-7 h-7 rounded-lg bg-black/25 flex items-center justify-center font-black text-sm shrink-0">{idx + 1}</span>
+                        <span className="text-xl shrink-0">{p.avatar || "🎓"}</span>
+                        <span className="truncate">{p.name}</span>
+                      </div>
+                      <span className="font-black text-amber-300 shrink-0 ml-2">{p.score} {t.pts}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 13. RESULTS & ANALYTICS TAB
+      // ============================================================================
+      function ResultsAnalyticsTab({ t, sessionHistory }) {
+        if (!sessionHistory || sessionHistory.length === 0) {
+          return (
+            <div className="bg-[#453588]/85 border border-white/20 rounded-3xl p-10 text-center">
+              <BarChart3 className="w-12 h-12 text-amber-300 mx-auto mb-3 opacity-80" />
+              <p className="text-indigo-100 font-bold">{t.noResultsYet}</p>
+            </div>
+          );
+        }
+        return (
+          <div className="space-y-5">
+            {sessionHistory.map((rec) => {
+              const players = rec.players || [];
+              const avgScore = players.length ? Math.round(players.reduce((a, p) => a + (p.score || 0), 0) / players.length) : 0;
+              const totalC = players.reduce((a, p) => a + (p.correct || 0), 0);
+              const totalW = players.reduce((a, p) => a + (p.wrong || 0), 0);
+              const avgAcc = totalC + totalW > 0 ? Math.round((totalC / (totalC + totalW)) * 100) : 0;
+              const hardest = [...(rec.questionStats || [])].map((q) => ({ ...q, acc: q.attempts > 0 ? Math.round((q.correct / q.attempts) * 100) : 0 })).sort((a, b) => a.acc - b.acc).slice(0, 3);
+
+              return (
+                <div key={rec.id} className="bg-[#453588]/85 border border-white/20 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-xs font-black">{rec.code}</span>
+                        <span className="text-xs text-indigo-200 flex items-center gap-1 font-bold"><Clock className="w-3.5 h-3.5" /> {formatTashkentTime(rec.createdAt)}</span>
+                      </div>
+                      <h3 className="text-xl font-black mt-1">{rec.subject} — {rec.title}</h3>
+                    </div>
+                    <div className="flex flex-wrap gap-2 no-print">
+                      <button onClick={() => exportSessionCSV(rec)} className="px-3.5 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 text-emerald-100 text-xs font-black flex items-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> {t.exportExcel}</button>
+                      <button onClick={() => window.print()} className="px-3.5 py-2 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-100 text-xs font-black flex items-center gap-1.5 cursor-pointer"><Printer className="w-3.5 h-3.5" /> {t.exportPdf}</button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className="bg-white/10 rounded-2xl p-3"><div className="text-[11px] text-indigo-200">{t.classAvg}</div><div className="text-xl font-black text-amber-300">{avgScore} {t.pts}</div></div>
+                    <div className="bg-white/10 rounded-2xl p-3"><div className="text-[11px] text-indigo-200">{t.classAccuracy}</div><div className="text-xl font-black text-emerald-300">{avgAcc}%</div></div>
+                    <div className="bg-white/10 rounded-2xl p-3 col-span-2 sm:col-span-1"><div className="text-[11px] text-indigo-200">{t.participantsBadge}</div><div className="text-xl font-black text-sky-300">{players.length}</div></div>
+                  </div>
+                  {hardest.length > 0 && (
+                    <div className="bg-black/20 rounded-2xl p-3.5">
+                      <div className="text-xs font-extrabold uppercase text-rose-300 mb-2 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {t.hardestQuestions}</div>
+                      <div className="space-y-1.5">
+                        {hardest.map((hq, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-2 text-xs font-bold">
+                            <span className="truncate text-indigo-100">{hq.text}</span>
+                            <span className="px-2 py-0.5 rounded-md bg-rose-500/25 text-rose-200 shrink-0">{hq.acc}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="text-indigo-200 border-b border-white/15">
+                          <th className="py-2 pr-2">#</th><th className="py-2 pr-2">{t.nameLabel}</th><th className="py-2 pr-2">{t.totalScore}</th><th className="py-2 pr-2">{t.correctAnswers}</th><th className="py-2">{t.avgTime}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {players.slice(0, 10).map((p, idx) => (
+                          <tr key={p.id || idx} className="border-b border-white/10 font-bold">
+                            <td className="py-2 pr-2">{idx + 1}</td>
+                            <td className="py-2 pr-2">{p.avatar || "🎓"} {p.name}</td>
+                            <td className="py-2 pr-2 text-amber-300 font-black">{p.score}</td>
+                            <td className="py-2 pr-2 text-emerald-300">{p.correct || 0} / {p.wrong || 0}</td>
+                            <td className="py-2">{p.avgTime || 0}s</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      }
+
+      // ============================================================================
+      // 14. MODALS (QUIZ EDITOR, ADD QUESTION, ADMIN LOGIN)
+      // ============================================================================
+      function QuizEditorModal({ t, initialQuiz, onClose, onSave }) {
+        const [subject, setSubject] = useState(initialQuiz?.subject || "");
+        const [title, setTitle] = useState(initialQuiz?.title || "");
+        const [code, setCode] = useState(initialQuiz?.code || "");
+        const [difficulty, setDifficulty] = useState(initialQuiz?.difficulty || "medium");
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          const cleanCode = code.trim().toUpperCase().replace(/\s+/g, "");
+          if (!subject.trim() || !cleanCode) return;
+          onSave({ id: initialQuiz?.id || `quiz_${Date.now()}`, code: cleanCode, subject: subject.trim(), title: title.trim() || subject.trim(), difficulty, questions: initialQuiz?.questions || [] });
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-[#3f2f7c] border-2 border-white/20 rounded-3xl p-6 w-full max-w-md shadow-2xl animate-pop">
+              <h3 className="text-xl font-black mb-4">{initialQuiz ? t.editQuiz : t.createQuiz}</h3>
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                <div><label className="text-xs font-bold text-indigo-200">{t.subjectName}</label><input required value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Masalan: Biologiya" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-white text-[#292059] font-bold text-sm" /></div>
+                <div><label className="text-xs font-bold text-indigo-200">{t.quizTitle}</label><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Masalan: Hujayra tuzilishi" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-white text-[#292059] font-bold text-sm" /></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="text-xs font-bold text-indigo-200">{t.customCode}</label><input required value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="BIO2026" className="w-full mt-1 px-4 py-2.5 rounded-xl bg-white text-[#292059] font-black uppercase tracking-wider text-sm" /></div>
+                  <div>
+                    <label className="text-xs font-bold text-indigo-200">{t.difficulty}</label>
+                    <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full mt-1 px-3 py-2.5 rounded-xl bg-white text-[#292059] font-bold text-sm">
+                      <option value="easy">{t.easy}</option><option value="medium">{t.medium}</option><option value="hard">{t.hard}</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-white/10 text-sm font-bold cursor-pointer">{t.cancel}</button>
+                  <button type="submit" className="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 text-sm font-black cursor-pointer">{t.save}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      function AddQuestionModal({ t, quiz, onClose, onAdd }) {
+        const [text, setText] = useState("");
+        const [type, setType] = useState("single");
+        const [timeLimit, setTimeLimit] = useState(20);
+        const [points, setPoints] = useState(1000);
+        const [image, setImage] = useState("");
+        const [opts, setOpts] = useState([{ text: "", isCorrect: true }, { text: "", isCorrect: false }, { text: "", isCorrect: false }, { text: "", isCorrect: false }]);
+
+        const handleTypeChange = (newType) => {
+          setType(newType);
+          if (newType === "true_false") setOpts([{ text: "To'g'ri (True)", isCorrect: true }, { text: "Noto'g'ri (False)", isCorrect: false }]);
+          else if (opts.length < 4) setOpts([{ text: "", isCorrect: true }, { text: "", isCorrect: false }, { text: "", isCorrect: false }, { text: "", isCorrect: false }]);
+        };
+
+        const handleFileUpload = (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => setImage(String(reader.result || ""));
+          reader.readAsDataURL(file);
+        };
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          const cleaned = opts.map((o, idx) => ({ id: idx + 1, text: o.text.trim(), isCorrect: o.isCorrect })).filter((o) => o.text.length > 0);
+          if (cleaned.length < 2) return;
+          if (!cleaned.some((o) => o.isCorrect)) cleaned[0].isCorrect = true;
+          onAdd({ id: Date.now(), text: text.trim(), type, timeLimit: Number(timeLimit) || 20, points: Number(points) || 1000, image: image.trim(), options: cleaned });
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-[#3f2f7c] border-2 border-white/20 rounded-3xl p-6 w-full max-w-lg shadow-2xl animate-pop max-h-[92vh] overflow-y-auto">
+              <h3 className="text-xl font-black mb-1">{t.addQuestion}</h3>
+              <p className="text-xs text-indigo-200 mb-4">{quiz.subject} ({quiz.code})</p>
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <input required value={text} onChange={(e) => setText(e.target.value)} placeholder={t.questionText} className="w-full px-4 py-3 rounded-xl bg-white text-[#292059] font-bold text-sm" />
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-indigo-200">{t.questionType}</label>
+                    <select value={type} onChange={(e) => handleTypeChange(e.target.value)} className="w-full mt-1 px-2.5 py-2 rounded-xl bg-white text-[#292059] font-bold text-xs">
+                      <option value="single">{t.typeSingle}</option><option value="multiple">{t.typeMultiple}</option><option value="true_false">{t.typeTrueFalse}</option>
+                    </select>
+                  </div>
+                  <div><label className="text-[11px] font-bold text-indigo-200">{t.timeLimit}</label><input type="number" min={5} max={120} value={timeLimit} onChange={(e) => setTimeLimit(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-xl bg-white text-[#292059] font-bold text-xs" /></div>
+                  <div><label className="text-[11px] font-bold text-indigo-200">{t.maxPoints}</label><input type="number" min={100} max={5000} step={100} value={points} onChange={(e) => setPoints(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-xl bg-white text-[#292059] font-bold text-xs" /></div>
+                </div>
+                <div className="bg-white/10 rounded-2xl p-3 space-y-2">
+                  <label className="text-[11px] font-extrabold text-indigo-200 uppercase flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5 text-amber-300" /> {t.imageLabel}</label>
+                  <div className="flex gap-2">
+                    <input value={image.startsWith("data:") ? "" : image} onChange={(e) => setImage(e.target.value)} placeholder={t.imageUrlPlaceholder} className="flex-1 px-3 py-2 rounded-xl bg-white text-[#292059] font-bold text-xs" />
+                    <label className="px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer shrink-0">
+                      <Upload className="w-3.5 h-3.5" /> <span>{t.uploadImage}</span>
+                      <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                    </label>
+                  </div>
+                  {image && (
+                    <div className="relative inline-block mt-1">
+                      <img src={image} alt="Preview" className="max-h-28 rounded-xl border border-white/20 bg-white" />
+                      <button type="button" onClick={() => setImage("")} className="absolute -top-2 -right-2 p-1 rounded-full bg-rose-600 text-white cursor-pointer" title={t.removeImage}><X className="w-3 h-3" /></button>
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2 pt-1">
+                  {opts.map((opt, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input type={type === "multiple" ? "checkbox" : "radio"} name="correctOpt" checked={opt.isCorrect} onChange={() => setOpts((prev) => prev.map((o, i) => (type === "multiple" ? (i === idx ? { ...o, isCorrect: !o.isCorrect } : o) : { ...o, isCorrect: i === idx })))} className="w-4 h-4 accent-amber-400 cursor-pointer" />
+                      <input required={idx < 2} value={opt.text} onChange={(e) => { const c = [...opts]; c[idx] = { ...c[idx], text: e.target.value }; setOpts(c); }} placeholder={`${t.optionPlaceholder} ${idx + 1}`} className="flex-1 px-3.5 py-2.5 rounded-xl bg-white text-[#292059] font-bold text-sm" />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-white/10 text-sm font-bold cursor-pointer">{t.cancel}</button>
+                  <button type="submit" className="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 text-sm font-black cursor-pointer">{t.save}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      function AdminLoginModal({ t, onClose, onSuccess }) {
+        const [login, setLogin] = useState("");
+        const [password, setPassword] = useState("");
+        const [showPassword, setShowPassword] = useState(false);
+        const [error, setError] = useState("");
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          if (login.trim() === "admin" && password === "admin1") { setError(""); onSuccess(); }
+          else setError(t.invalidCredentials);
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-[#3f2f7c] border-2 border-white/20 rounded-3xl p-6 sm:p-7 w-full max-w-md shadow-2xl animate-pop relative">
+              <button type="button" onClick={onClose} className="absolute top-4 right-4 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white transition cursor-pointer"><X className="w-4 h-4" /></button>
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0"><Shield className="w-6 h-6 text-amber-300" /></div>
+                <div><h3 className="text-xl font-black leading-tight">{t.adminLoginTitle}</h3><p className="text-xs text-indigo-200 mt-0.5">{t.adminLoginDesc}</p></div>
+              </div>
+              <form onSubmit={handleSubmit} className="space-y-4 mt-5">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-indigo-200 mb-1.5">{t.loginLabel}</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-indigo-500 absolute left-3.5 top-3.5" />
+                    <input type="text" autoFocus required value={login} onChange={(e) => { setLogin(e.target.value); setError(""); }} placeholder={t.loginPlaceholder} className="w-full pl-10 pr-4 py-3 rounded-xl bg-white text-[#292059] placeholder-slate-400 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-amber-300/60 transition" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-indigo-200 mb-1.5">{t.passwordLabel}</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-indigo-500 absolute left-3.5 top-3.5" />
+                    <input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} placeholder={t.passwordPlaceholder} className="w-full pl-10 pr-11 py-3 rounded-xl bg-white text-[#292059] placeholder-slate-400 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-amber-300/60 transition" />
+                    <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-2.5 p-1 text-slate-500 hover:text-[#292059] cursor-pointer">
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                {error && <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#e21b3c]/90 text-white text-xs font-bold animate-pop"><XCircle className="w-4 h-4 shrink-0" /><span>{error}</span></div>}
+                <div className="flex gap-2.5 pt-2">
+                  <button type="button" onClick={onClose} className="flex-1 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold transition cursor-pointer">{t.cancel}</button>
+                  <button type="submit" className="flex-1 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-black shadow-lg transition cursor-pointer">{t.loginBtn}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
